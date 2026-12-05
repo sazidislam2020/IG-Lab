@@ -1,15 +1,23 @@
-// Delivers queued rows from email_outbox through Resend.
+// Delivers queued rows from email_outbox through Gmail (SMTP) or Resend.
 //
 // Called by a Database Webhook on INSERT into email_outbox (set it up in
 // the dashboard, see PROJECT.md). Each call sends every queued row, so a
 // row that failed earlier is retried by the next call, up to 3 attempts.
 //
-// Secrets: RESEND_API_KEY, EMAIL_FROM ("Ignite Lab <hello@yourdomain>"),
-// SITE_URL (https://ig-lab-phi.vercel.app), EMAIL_WEBHOOK_SECRET (any long
-// random string; the webhook sends it in the x-webhook-secret header).
+// Which sender:
+//   Gmail (no domain needed, about 500 emails a day): set SMTP_USER (the
+//   Gmail address) and SMTP_PASS (a Google App password). Optional:
+//   SMTP_HOST (default smtp.gmail.com), SMTP_PORT (default 465; Supabase
+//   blocks 587 and 25), EMAIL_FROM_NAME (default "Ignite Lab").
+//   Resend (needs a verified domain): RESEND_API_KEY and EMAIL_FROM
+//   ("Ignite Lab <hello@yourdomain>"). Used when SMTP_USER/SMTP_PASS are
+//   not set, or when EMAIL_PROVIDER=resend.
+// Also: SITE_URL (https://ig-lab-phi.vercel.app), EMAIL_WEBHOOK_SECRET (any
+// long random string; the webhook sends it in the x-webhook-secret header).
 // Deploy with --no-verify-jwt: the shared secret is the check.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 const MAX_ATTEMPTS = 3;
 const BATCH = 25;
@@ -235,9 +243,38 @@ Deno.serve(async (req: Request) => {
   if (!secret || req.headers.get("x-webhook-secret") !== secret) {
     return new Response("Forbidden", { status: 403 });
   }
+  const smtpUser = Deno.env.get("SMTP_USER");
+  const smtpPass = (Deno.env.get("SMTP_PASS") || "").replace(/\s+/g, "");
+  const useSmtp = !!(smtpUser && smtpPass) && Deno.env.get("EMAIL_PROVIDER") !== "resend";
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  const from = Deno.env.get("EMAIL_FROM");
-  if (!apiKey || !from) return new Response("RESEND_API_KEY and EMAIL_FROM must be set", { status: 500 });
+  let from = Deno.env.get("EMAIL_FROM");
+  let deliver: (to: string, subject: string, html: string, text: string) => Promise<void>;
+  if (useSmtp) {
+    // Gmail only sends from the signed-in address, so the sender is built from it.
+    from = `${Deno.env.get("EMAIL_FROM_NAME") || "Ignite Lab"} <${smtpUser}>`;
+    const port = Number(Deno.env.get("SMTP_PORT") || 465);
+    const transport = nodemailer.createTransport({
+      host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com",
+      port,
+      secure: port === 465,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+    deliver = async (to, subject, html, text) => {
+      await transport.sendMail({ from, to, subject, html, text });
+    };
+  } else {
+    if (!apiKey || !from) {
+      return new Response("Set SMTP_USER and SMTP_PASS (Gmail), or RESEND_API_KEY and EMAIL_FROM", { status: 500 });
+    }
+    deliver = async (to, subject, html, text) => {
+      const resp = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to: [to], subject, html, text }),
+      });
+      if (!resp.ok) throw new Error(`Resend ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+    };
+  }
   const site = (Deno.env.get("SITE_URL") || "").replace(/\/$/, "");
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -272,12 +309,7 @@ Deno.serve(async (req: Request) => {
     }
     const html = wrap(msg.body, msg.footer);
     try {
-      const resp = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [row.to_email], subject: msg.subject, html, text: toText(msg.body) }),
-      });
-      if (!resp.ok) throw new Error(`Resend ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
+      await deliver(row.to_email, msg.subject, html, toText(msg.body));
       await db.from("email_outbox").update({ status: "sent", sent_at: new Date().toISOString(), error: null }).eq("id", row.id);
       sent++;
     } catch (e) {

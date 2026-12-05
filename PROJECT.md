@@ -196,7 +196,7 @@ school), class, phone and school; Bangla across the public pages, sign-up, prici
 taste for Free members; `/schools` with a demo/pilot form, **Admin → Schools** (start a 30-day pilot in one click);
 parent accounts (`/parent`, link a child with the code on the child's Profile page) and weekly parent emails; teacher
 CSV exports; referral partners (`?ref=CODE`, **Admin → Partners**); analytics (**Admin → Growth**), with Meta Pixel and
-Google Analytics loading only after cookie consent; link previews (`og-image.png`); `/privacy` (draft).
+Google Analytics loading only after cookie consent; link previews (`og-image.png`); `/privacy`.
 
 ### Setup (owner, in this order)
 
@@ -208,7 +208,22 @@ Google Analytics loading only after cookie consent; link previews (`og-image.png
 4. Weekly parent emails (Fridays 10:00 Dhaka): in the SQL editor run
    `select cron.schedule('parent-reports', '0 4 * * 5', 'select public.queue_parent_reports()');`
 5. Admin → Site settings: check the WhatsApp number (`contact_whatsapp`), add the contact email, and if you run ads,
-   the Meta Pixel ID and GA4 ID. Review `/privacy` (it's marked as a draft).
+   the Meta Pixel ID and GA4 ID.
+
+Done on 2026-12-05: steps 1–4, code pushed (a6b1532) and live on Vercel.
+
+### Email without a domain (Gmail)
+
+Resend only delivers to the account owner until a domain is verified, so `send-emails` can send through Gmail instead
+(about 500 emails a day). Gmail is used when `SMTP_USER` and `SMTP_PASS` are set; set `EMAIL_PROVIDER=resend` (or
+remove them) to go back to Resend once you have a domain.
+
+1. Make a Gmail for the app, turn on 2-Step Verification, then create an App password (Google Account → Security →
+   App passwords). Owner types it; never commit it.
+2. `npx supabase secrets set SMTP_USER=<gmail address> SMTP_PASS=<app password> --project-ref eldhuxylyduicwjwofmy`
+3. Sign-up confirmation emails come from Supabase Auth, not this function: Authentication → Emails → SMTP Settings →
+   host `smtp.gmail.com`, port `465`, username = the Gmail address, password = the same App password, sender email =
+   the Gmail address, sender name `Ignite Lab`.
 
 ## Still open
 

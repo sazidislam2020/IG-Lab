@@ -397,7 +397,6 @@
 
 /* ── Privacy page (pages/Privacy.jsx) ─────────────────── */
 .pv-main { max-width: 760px; }
-.pv-draft { display: block; margin: 0 0 20px; }
 .pv-lede { margin-left: 0; text-align: left; }
 .pv-main .pr-title { text-align: left; }
 .pv-section { margin-top: 28px; }

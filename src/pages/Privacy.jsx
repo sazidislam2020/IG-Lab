@@ -14,6 +14,8 @@ const SECTIONS = [
   { h: "pv_cookies_h", text: "pv_cookies_text" },
   { h: "pv_children_h", text: "pv_children_text" },
   { h: "pv_keep_h", text: "pv_keep_text" },
+  { h: "pv_safe_h", text: "pv_safe_text" },
+  { h: "pv_changes_h", text: "pv_changes_text" },
 ];
 
 export default function Privacy() {
@@ -32,9 +34,6 @@ export default function Privacy() {
         </div>
       </header>
       <main className="pr-main pv-main">
-        <p className="adm-notice adm-notice-warn pv-draft" role="note">
-          <strong>{t("growth.pv_draft")}</strong>
-        </p>
         <h1 className="pr-title">{t("growth.pv_title")}</h1>
         <p className="pr-sub pv-lede">{t("growth.pv_lede")}</p>
 
