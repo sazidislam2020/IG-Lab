@@ -19,7 +19,10 @@ Handoff notes for whoever (human or agent) pushes and deploys the pending work.
 Commits on local `main` that are **not yet on GitHub** (check with `git log origin/main..main --oneline`):
 
 - `f50d158` Fix broken teacher/admin/student flows found in the Dec 2026 audit
-- the commit that adds this `PROJECT.md`
+- `4442c23` Add this `PROJECT.md`
+- `aa72884` Add admin/teacher panel UI audit (`docs/ADMIN_UI_AUDIT.md`)
+- `7132803` Shared admin layout (sidebar + mobile drawer) and new admin Overview at `/admin`
+- the commit that updates this list
 
 Both pass `npx eslint src` and `npm run build`.
 
@@ -67,6 +70,7 @@ Manual smoke test (logged in):
 - Admin → Courses → module → Add task saves and appears
 - Admin → Analytics revenue is non-zero once payments exist
 - Paid student opens `/learn` with Learn set to "paid"
+- Admin sign-in lands on `/admin` (Overview) with the sidebar; at phone width the menu button opens the drawer
 
 ## What's in `f50d158`
 
