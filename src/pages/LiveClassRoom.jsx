@@ -187,7 +187,7 @@ export default function LiveClassRoom() {
             <div style={S.lobbyMeta}>
               <div style={S.lobbyMetaItem}>
                 <span style={{ color: t.txtDim }}>Host</span>
-                <span>{cls.host_name || cls.title}</span>
+                <span>{cls.host_name?.split("@")[0] || cls.title}</span>
               </div>
               <div style={S.lobbyMetaItem}>
                 <span style={{ color: t.txtDim }}>Scheduled</span>

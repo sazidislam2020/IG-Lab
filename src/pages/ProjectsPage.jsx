@@ -1,277 +1,218 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { TEMPLATES } from "../lib/projectTemplates";
-import { useTheme } from "../contexts/ThemeContext";
+import { PageHeader, Button, EmptyState, Skeleton, SearchInput, Dialog, Field, useToast } from "../components/admin/ui";
+import { timeAgo, fullDate } from "../components/admin/format";
 import Icon from "../components/Icon";
+import "./TeacherPages.css";
+import "./StudentPages.css";
 
 export default function ProjectsPage() {
   const { profile } = useAuth();
-  const { colors: t } = useTheme();
-  const S = makeStyles(t);
   const navigate = useNavigate();
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [showCreate, setShowCreate] = useState(false);
-  const [selectedStack, setSelectedStack] = useState("html");
-  const [projectName, setProjectName] = useState("");
+  const [projects, setProjects] = useState(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, showToast] = useToast();
 
   useEffect(() => {
-    if (profile) loadProjects();
-  }, [profile]);
-
-  async function loadProjects() {
-    setLoading(true);
-    const { data } = await supabase
+    if (!profile?.id) return;
+    let cancelled = false;
+    supabase
       .from("projects")
-      .select("*")
+      .select("id, name, stack, description, created_at, updated_at")
       .eq("user_id", profile.id)
-      .order("updated_at", { ascending: false });
-    setProjects(data || []);
-    setLoading(false);
-  }
+      .order("updated_at", { ascending: false })
+      .then(({ data, error: err }) => {
+        if (cancelled) return;
+        if (err) setError(err.message);
+        setProjects(data || []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
 
-  async function createProject() {
-    if (!projectName.trim() || creating) return;
-    setCreating(true);
+  const shown = useMemo(() => {
+    if (!projects) return [];
+    const q = query.trim().toLowerCase();
+    return q ? projects.filter((p) => `${p.name} ${p.description || ""}`.toLowerCase().includes(q)) : projects;
+  }, [projects, query]);
 
-    const template = TEMPLATES[selectedStack];
-
-    // Create project
-    const { data: project, error: projErr } = await supabase
-      .from("projects")
-      .insert({
-        user_id: profile.id,
-        name: projectName.trim(),
-        stack: selectedStack,
-        description: template.description,
-      })
-      .select()
-      .single();
-
-    if (projErr) {
-      console.error("Create project error:", projErr);
-      setCreating(false);
+  async function remove() {
+    setBusy(true);
+    const { data, error: err } = await supabase.from("projects").delete().eq("id", deleting.id).select("id");
+    setBusy(false);
+    if (err || !data?.length) {
+      showToast(`Couldn't delete the project${err ? `: ${err.message}` : ""}`, "error");
       return;
     }
-
-    // Create files from template
-    const fileRows = template.files.map((f) => ({
-      project_id: project.id,
-      path: f.path,
-      content: f.content,
-    }));
-
-    const { error: filesErr } = await supabase.from("project_files").insert(fileRows);
-    if (filesErr) {
-      console.error("Create files error:", filesErr);
-    }
-
-    setCreating(false);
-    navigate(`/projects/${project.id}`);
-  }
-
-  async function deleteProject(id, e) {
-    e.stopPropagation();
-    if (!confirm("Delete this project? This cannot be undone.")) return;
-    await supabase.from("projects").delete().eq("id", id);
-    setProjects((prev) => prev.filter((p) => p.id !== id));
-  }
-
-  function formatDate(d) {
-    return new Date(d).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    setProjects((list) => list.filter((p) => p.id !== deleting.id));
+    showToast(`Deleted "${deleting.name}"`);
+    setDeleting(null);
   }
 
   return (
-    <div style={S.page}>
-      <nav style={S.nav}>
-        <div style={S.navLeft}>
-          <Link to="/dashboard" style={S.backLink}>← Dashboard</Link>
-          <span style={S.brand}><Icon name="folder" size={18} /> My Projects</span>
-        </div>
-        <button onClick={() => setShowCreate(true)} style={S.createBtn}>
-          + New Project
-        </button>
-      </nav>
+    <>
+      <PageHeader
+        title="Projects"
+        description="Build anything you like, in the language you choose. Only you and your teachers can see your projects."
+        actions={<Button variant="primary" onClick={() => setCreating(true)}><Icon name="plus" size={15} /> New project</Button>}
+      />
 
-      <main style={S.main}>
-        {loading ? (
-          <div style={S.loading}>Loading projects...</div>
-        ) : projects.length === 0 ? (
-          <div style={S.empty}>
-            <div style={{ fontSize: 48, marginBottom: 16, display: "flex", justifyContent: "center", color: t.accent }}><Icon name="folder" size={44} /></div>
-            <h2 style={{ fontSize: 20, marginBottom: 8 }}>No projects yet</h2>
-            <p style={{ color: t.txtDim, marginBottom: 24 }}>
-              Create your first project to start coding!
-            </p>
-            <button onClick={() => setShowCreate(true)} style={S.createBtn}>
-              + Create Project
-            </button>
-          </div>
-        ) : (
-          <div style={S.grid}>
-            {projects.map((p) => (
-              <div
-                key={p.id}
-                style={S.card}
-                onClick={() => navigate(`/projects/${p.id}`)}
-              >
-                <div style={S.cardHeader}>
-                  <span style={S.cardIcon}>{TEMPLATES[p.stack]?.icon || "📄"}</span>
-                  <button onClick={(e) => deleteProject(p.id, e)} style={S.deleteBtn} title="Delete" aria-label="Delete project">
-                    <Icon name="x" size={16} />
-                  </button>
-                </div>
-                <h3 style={S.cardTitle}>{p.name}</h3>
-                <p style={S.cardDesc}>{p.description}</p>
-                <div style={S.cardMeta}>
-                  <span style={S.stackBadge}>{TEMPLATES[p.stack]?.name || p.stack}</span>
-                  <span style={S.dateText}>{formatDate(p.updated_at || p.created_at)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </main>
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 14 }}>Couldn't load your projects: {error}</div>}
 
-      {/* Create Project Modal */}
-      {showCreate && (
-        <div style={S.modalOverlay} onClick={() => setShowCreate(false)}>
-          <div style={S.modal} onClick={(e) => e.stopPropagation()}>
-            <h2 style={S.modalTitle}>Create New Project</h2>
-
-            <div style={S.field}>
-              <label style={S.label}>Project Name</label>
-              <input
-                value={projectName}
-                onChange={(e) => setProjectName(e.target.value)}
-                placeholder="My Awesome Project"
-                style={S.input}
-                autoFocus
-              />
-            </div>
-
-            <div style={S.field}>
-              <label style={S.label}>Choose a Stack</label>
-              <div style={S.templateGrid}>
-                {Object.entries(TEMPLATES).map(([key, tmpl]) => (
-                  <div
-                    key={key}
-                    style={{
-                      ...S.templateCard,
-                      ...(selectedStack === key ? S.templateCardActive : {}),
-                    }}
-                    onClick={() => setSelectedStack(key)}
-                  >
-                    <div style={{ fontSize: 28, marginBottom: 6 }}>{tmpl.icon}</div>
-                    <div style={{ fontWeight: 600, fontSize: 14 }}>{tmpl.name}</div>
-                    <div style={{ fontSize: 11, color: t.txtDim, marginTop: 2 }}>
-                      {tmpl.description}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div style={S.modalActions}>
-              <button onClick={() => setShowCreate(false)} style={S.cancelBtn}>
-                Cancel
-              </button>
-              <button
-                onClick={createProject}
-                disabled={!projectName.trim() || creating}
-                style={{
-                  ...S.goBtn,
-                  opacity: !projectName.trim() || creating ? 0.5 : 1,
-                }}
-              >
-                {creating ? "Creating..." : "Create Project"}
-              </button>
-            </div>
-          </div>
+      {projects && projects.length > 6 && (
+        <div className="adm-toolbar">
+          <SearchInput value={query} onChange={setQuery} placeholder="Search projects" label="Search projects" />
         </div>
       )}
-    </div>
+
+      {!projects ? (
+        <div className="st-courses">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="st-course">
+              <Skeleton width={70} height={18} />
+              <Skeleton width="60%" height={18} style={{ marginTop: 12 }} />
+              <Skeleton height={12} style={{ marginTop: 10 }} />
+            </div>
+          ))}
+        </div>
+      ) : projects.length === 0 ? (
+        <EmptyState
+          title="No projects yet"
+          action={<Button variant="primary" onClick={() => setCreating(true)}>Create your first project</Button>}
+        >
+          Pick a language and you'll get starter files to build on.
+        </EmptyState>
+      ) : shown.length === 0 ? (
+        <EmptyState title="No projects match">Try a different search.</EmptyState>
+      ) : (
+        <div className="st-courses">
+          {shown.map((p) => (
+            <article key={p.id} className="st-course">
+              <div className="st-course-head">
+                <Link to={`/projects/${p.id}`} className="st-course-title">{p.name}</Link>
+                <button
+                  type="button"
+                  className="adm-btn adm-btn-ghost adm-btn-icon"
+                  onClick={() => setDeleting(p)}
+                  aria-label={`Delete ${p.name}`}
+                  title="Delete project"
+                >
+                  <Icon name="x" size={15} />
+                </button>
+              </div>
+              {p.description && <p className="st-course-desc">{p.description}</p>}
+              <div className="st-course-meta st-project-meta">
+                <span className="tv-lang">{TEMPLATES[p.stack]?.name || p.stack}</span>
+                <span title={fullDate(p.updated_at || p.created_at)}>Edited {timeAgo(p.updated_at || p.created_at)}</span>
+              </div>
+              <div className="st-course-foot">
+                <Button to={`/projects/${p.id}`}>Open</Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {creating && (
+        <NewProject
+          userId={profile.id}
+          onClose={() => setCreating(false)}
+          onCreated={(id) => navigate(`/projects/${id}`)}
+        />
+      )}
+
+      {deleting && (
+        <Dialog
+          title="Delete this project?"
+          onClose={() => setDeleting(null)}
+          footer={
+            <>
+              <Button onClick={() => setDeleting(null)}>Keep it</Button>
+              <Button variant="danger" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete project"}</Button>
+            </>
+          }
+        >
+          <p>"{deleting.name}" and all of its files will be deleted. This can't be undone.</p>
+        </Dialog>
+      )}
+      {toast}
+    </>
   );
 }
 
-const makeStyles = (t) => {
-  const ORG = t.accent;
-  return {
-  page: { minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "Inter,sans-serif" },
-  nav: {
-    display: "flex", alignItems: "center", justifyContent: "space-between",
-    padding: "16px 32px", borderBottom: "1px solid " + t.border, background: t.surface,
-    position: "sticky", top: 0, zIndex: 100,
-  },
-  navLeft: { display: "flex", alignItems: "center", gap: 16 },
-  backLink: { color: t.txtDim, textDecoration: "none", fontSize: 13 },
-  brand: { fontFamily: "'Space Grotesk',sans-serif", fontSize: 18, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 8 },
-  createBtn: {
-    background: "linear-gradient(135deg,#FF5A1F,#ef4444)", color: t.accentInk, border: "none",
-    padding: "8px 20px", borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: "pointer",
-  },
-  main: { maxWidth: 1100, margin: "0 auto", padding: "48px 32px" },
-  loading: { textAlign: "center", padding: 60, color: t.txtDim },
-  empty: { textAlign: "center", padding: 80, color: t.txt },
-  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 },
-  card: {
-    background: t.card, border: "1px solid " + t.border, borderRadius: 12,
-    padding: "20px 22px", cursor: "pointer", transition: "border-color 0.2s",
-  },
-  cardHeader: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-  cardIcon: { fontSize: 28 },
-  deleteBtn: {
-    background: "transparent", border: "none", color: t.danger, fontSize: 16,
-    cursor: "pointer", padding: 4, opacity: 0.5, display: "flex",
-  },
-  cardTitle: { fontSize: 16, fontWeight: 600, marginBottom: 4 },
-  cardDesc: { fontSize: 13, color: t.txtDim, lineHeight: 1.5, marginBottom: 12 },
-  cardMeta: { display: "flex", alignItems: "center", justifyContent: "space-between" },
-  stackBadge: {
-    fontSize: 11, fontWeight: 600, color: t.accentLink, background: ORG + "18",
-    padding: "3px 10px", borderRadius: 100,
-  },
-  dateText: { fontSize: 11, color: t.txtDim },
+function NewProject({ userId, onClose, onCreated }) {
+  const [name, setName] = useState("");
+  const [stack, setStack] = useState("html");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
-  // Modal
-  modalOverlay: {
-    position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex",
-    alignItems: "center", justifyContent: "center", zIndex: 200,
-  },
-  modal: {
-    background: t.card, border: "1px solid " + t.border, borderRadius: 16,
-    padding: 32, width: "90%", maxWidth: 560, maxHeight: "85vh", overflow: "auto",
-  },
-  modalTitle: { fontSize: 20, fontWeight: 700, marginBottom: 24 },
-  field: { marginBottom: 20 },
-  label: { display: "block", fontSize: 13, fontWeight: 600, color: t.txtDim, marginBottom: 8 },
-  input: {
-    width: "100%", padding: "10px 14px", fontSize: 14, background: t.bg,
-    border: "1px solid " + t.border, borderRadius: 8, color: t.txt, outline: "none",
-    boxSizing: "border-box",
-  },
-  templateGrid: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 },
-  templateCard: {
-    background: t.bg, border: "2px solid " + t.border, borderRadius: 10, padding: "14px 10px",
-    textAlign: "center", cursor: "pointer", transition: "border-color 0.15s",
-  },
-  templateCardActive: { borderColor: ORG },
-  modalActions: { display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 24 },
-  cancelBtn: {
-    background: "transparent", border: "1px solid " + t.border, color: t.txt,
-    padding: "8px 18px", borderRadius: 8, fontSize: 13, cursor: "pointer",
-  },
-  goBtn: {
-    background: "linear-gradient(135deg,#FF5A1F,#ef4444)", color: t.accentInk, border: "none",
-    padding: "8px 20px", borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: "pointer",
-  },
-  };
-};
+  async function create(e) {
+    e?.preventDefault();
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    const template = TEMPLATES[stack];
+    const { data: project, error: err } = await supabase
+      .from("projects")
+      .insert({ user_id: userId, name: name.trim(), stack, description: template.description })
+      .select("id")
+      .single();
+    if (err) {
+      setBusy(false);
+      setError(err.message);
+      return;
+    }
+    const { error: filesErr } = await supabase
+      .from("project_files")
+      .insert(template.files.map((f) => ({ project_id: project.id, path: f.path, content: f.content })));
+    if (filesErr) {
+      // Don't leave an empty project behind.
+      await supabase.from("projects").delete().eq("id", project.id);
+      setBusy(false);
+      setError(`The starter files couldn't be created: ${filesErr.message}`);
+      return;
+    }
+    onCreated(project.id);
+  }
+
+  return (
+    <Dialog
+      title="New project"
+      onClose={onClose}
+      width={560}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={create} disabled={!name.trim() || busy}>{busy ? "Creating…" : "Create project"}</Button>
+        </>
+      }
+    >
+      <form onSubmit={create}>
+        <Field label="Name">
+          {(id) => (
+            <input id={id} className="adm-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Weather station" maxLength={80} />
+          )}
+        </Field>
+        <fieldset className="st-stacks">
+          <legend className="adm-label">Language</legend>
+          {Object.entries(TEMPLATES).map(([key, t]) => (
+            <label key={key} className={`st-stack${stack === key ? " st-stack-on" : ""}`}>
+              <input type="radio" name="stack" value={key} checked={stack === key} onChange={() => setStack(key)} />
+              <span className="st-stack-name">{t.name}</span>
+              <span className="st-stack-desc">{t.description}</span>
+            </label>
+          ))}
+        </fieldset>
+        {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 12 }}>{error}</div>}
+      </form>
+    </Dialog>
+  );
+}

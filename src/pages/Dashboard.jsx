@@ -241,7 +241,7 @@ export default function Dashboard() {
                         <span className="tv-list-title">{c.title}</span>
                         <span className="tv-list-sub">
                           {new Date(c.scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                          {c.host_name ? `, with ${c.host_name}` : ""}
+                          {c.host_name ? `, with ${c.host_name.split("@")[0]}` : ""}
                         </span>
                       </span>
                       {c.status === "live" && <Badge tone="danger">Live now</Badge>}

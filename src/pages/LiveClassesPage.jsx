@@ -1,276 +1,247 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
-import { useTheme } from "../contexts/ThemeContext";
+import { PageHeader, Button, Badge, EmptyState, Skeleton, Segment, Dialog, useToast } from "../components/admin/ui";
 import Icon from "../components/Icon";
+import "./TeacherPages.css";
+import "./StudentPages.css";
+
+const REFRESH_MS = 30000;
+
+/** live | upcoming | ended, from the host's status first and then the clock. */
+function phase(cls, now) {
+  if (cls.status === "ended") return "ended";
+  if (cls.status === "live") return "live";
+  const start = new Date(cls.scheduled_at).getTime();
+  const end = start + (cls.duration_min || 60) * 60000;
+  if (now >= start && now <= end) return "live";
+  return now < start ? "upcoming" : "ended";
+}
+
+function dayLabel(date, now) {
+  const d = new Date(date);
+  const today = new Date(now);
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(d) - start(today)) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  if (diff === -1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+}
+
+function startsIn(date, now) {
+  const mins = Math.round((new Date(date).getTime() - now) / 60000);
+  if (mins < 1) return "starting now";
+  if (mins < 60) return `in ${mins} min`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `in ${hrs} h ${mins % 60} min`;
+  return null;
+}
+
+// Older classes stored the host's email as their name; show only the part
+// before the @ so students never see a teacher's address.
+const hostLabel = (name) => (name ? name.split("@")[0] : "");
+
+const clock = (d) => new Date(d).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 export default function LiveClassesPage() {
-  const { profile, isTeacher, isAdmin, isSuperAdmin } = useAuth();
-  const { colors: t } = useTheme();
-  const S = makeStyles(t);
-  const navigate = useNavigate();
-  const [classes, setClasses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("upcoming"); // 'upcoming' | 'live' | 'ended' | 'all'
+  const { profile, isTeacher, isAdmin } = useAuth();
+  const canHost = isTeacher || isAdmin;
+  const [params, setParams] = useSearchParams();
+  const moduleId = params.get("module");
 
-  const canCreate = isTeacher || isAdmin || isSuperAdmin;
+  const [classes, setClasses] = useState(null);
+  const [error, setError] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const [view, setView] = useState("upcoming");
+  const [moduleTitle, setModuleTitle] = useState("");
+  const [ending, setEnding] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [toast, showToast] = useToast();
 
-  useEffect(() => {
-    loadClasses();
-    // Poll every 30 seconds for live status updates
-    const interval = setInterval(loadClasses, 30000);
-    return () => clearInterval(interval);
+  const load = useCallback(async () => {
+    const { data, error: err } = await supabase
+      .from("live_classes")
+      .select("id, title, description, subject, scheduled_at, duration_min, status, host_id, host_name, module_id")
+      .order("scheduled_at");
+    if (err) setError(err.message);
+    else setError("");
+    setClasses(data || []);
+    setNow(Date.now());
   }, []);
 
-  async function loadClasses() {
-    setLoading(true);
-    const { data } = await supabase
+  // Refresh quietly so a class that goes live shows up without a reload.
+  useEffect(() => {
+    load();
+    const id = setInterval(load, REFRESH_MS);
+    return () => clearInterval(id);
+  }, [load]);
+
+  useEffect(() => {
+    if (!moduleId) return setModuleTitle("");
+    supabase.from("course_modules").select("title").eq("id", moduleId).maybeSingle()
+      .then(({ data }) => setModuleTitle(data?.title || "this module"));
+  }, [moduleId]);
+
+  const groups = useMemo(() => {
+    if (!classes) return null;
+    const scoped = classes
+      .filter((c) => !moduleId || c.module_id === moduleId)
+      .map((c) => ({ ...c, phase: phase(c, now) }));
+    const live = scoped.filter((c) => c.phase === "live");
+    const upcoming = scoped.filter((c) => c.phase === "upcoming");
+    const past = scoped.filter((c) => c.phase === "ended").reverse();
+    const hosting = scoped.filter((c) => c.host_id === profile?.id && c.phase !== "ended");
+    return { live, upcoming, past, hosting };
+  }, [classes, moduleId, now, profile?.id]);
+
+  async function endClass() {
+    setBusy(true);
+    const { data, error: err } = await supabase
       .from("live_classes")
-      .select("*, host_name")
-      .order("scheduled_at", { ascending: filter === "ended" ? false : true });
-    setClasses(data || []);
-    setLoading(false);
-  }
-
-  function getStatus(cls) {
-    // Honor the DB status field first — a class the teacher marked "live"
-    // is live even if its scheduled_at is in the past.
-    if (cls.status === "ended") return { label: "Ended", color: t.txtDim, bg: "#5C647818" };
-    if (cls.status === "live") return { label: "Live Now", color: t.danger, bg: "#F8717118" };
-    const now = new Date();
-    const start = new Date(cls.scheduled_at);
-    const end = new Date(start.getTime() + cls.duration_min * 60000);
-    if (now >= start && now <= end) return { label: "Live Now", color: t.danger, bg: "#F8717118" };
-    if (now < start) {
-      const diff = start - now;
-      const mins = Math.floor(diff / 60000);
-      const hrs = Math.floor(mins / 60);
-      const days = Math.floor(hrs / 24);
-      let timeStr;
-      if (days > 0) timeStr = `in ${days}d ${hrs % 24}h`;
-      else if (hrs > 0) timeStr = `in ${hrs}h ${mins % 60}m`;
-      else timeStr = `in ${mins}m`;
-      return { label: timeStr, color: t.warn, bg: "#FFB23818" };
+      .update({ status: "ended" })
+      .eq("id", ending.id)
+      .select("id");
+    setBusy(false);
+    if (err || !data?.length) {
+      showToast(`Couldn't end the class${err ? `: ${err.message}` : ""}`, "error");
+      return;
     }
-    return { label: "Scheduled", color: t.success, bg: "#3ECF8E18" };
+    showToast(`Ended "${ending.title}"`);
+    setEnding(null);
+    load();
   }
 
-  function formatDateTime(d) {
-    return new Date(d).toLocaleString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
+  const list = !groups ? [] : view === "past" ? groups.past : view === "hosting" ? groups.hosting : groups.upcoming;
+  const options = groups && [
+    { value: "upcoming", label: "Upcoming", count: groups.upcoming.length },
+    ...(canHost ? [{ value: "hosting", label: "You're hosting", count: groups.hosting.length }] : []),
+    { value: "past", label: "Past", count: groups.past.length },
+  ];
 
-  const filtered = classes.filter((cls) => {
-    const status = getStatus(cls);
-    if (filter === "live") return status.label === "Live Now";
-    // Upcoming shows everything that hasn't ended — including live-now classes
-    // at the top, so students never miss a running class.
-    if (filter === "upcoming") return status.label !== "Ended";
-    if (filter === "ended") return status.label === "Ended";
-    return true;
-  });
-
-  // Sort live classes first in the upcoming/all views
-  if (filter !== "ended") {
-    filtered.sort((a, b) => {
-      const aLive = (a.status === "live" || getStatus(a).label === "Live Now") ? 1 : 0;
-      const bLive = (b.status === "live" || getStatus(b).label === "Live Now") ? 1 : 0;
-      if (aLive !== bLive) return bLive - aLive;
-      return new Date(a.scheduled_at) - new Date(b.scheduled_at);
-    });
+  // Group the list by day; the day is a real structure students plan around.
+  const days = [];
+  for (const c of list) {
+    const label = dayLabel(c.scheduled_at, now);
+    if (!days.length || days[days.length - 1].label !== label) days.push({ label, items: [] });
+    days[days.length - 1].items.push(c);
   }
 
   return (
-    <div style={S.page}>
-      <nav style={S.nav}>
-        <div style={S.navLeft}>
-          <Link to="/dashboard" style={S.backLink}>← Dashboard</Link>
-          <span style={S.brand}><Icon name="video" size={18} /> Live Classes</span>
-        </div>
-        {canCreate && (
-          <button onClick={() => navigate("/classes/create")} style={S.createBtn}>
-            + Schedule Class
-          </button>
-        )}
-      </nav>
+    <>
+      <PageHeader
+        title="Live classes"
+        description={canHost ? "Schedule classes and run them by video call." : "Join your teachers by video call. Classes open here when they start."}
+        actions={canHost && <Button variant="primary" to="/classes/create"><Icon name="plus" size={15} /> Schedule a class</Button>}
+      />
 
-      <main style={S.main}>
-        {/* Filter tabs */}
-        <div style={S.tabs}>
-          {[
-            { key: "upcoming", label: "Upcoming" },
-            { key: "live", label: "Live Now" },
-            { key: "ended", label: "Past" },
-            { key: "all", label: "All" },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              style={filter === tab.key ? { ...S.tab, ...S.tabActive } : S.tab}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 14 }}>Couldn't load classes: {error}</div>}
 
-        {/* Class cards */}
-        {loading ? (
-          <div style={S.loading}>Loading classes...</div>
-        ) : filtered.length === 0 ? (
-          <div style={S.empty}>
-            <div style={{ fontSize: 48, marginBottom: 16, display: "flex", justifyContent: "center", color: t.accent }}><Icon name="video" size={44} /></div>
-            <h2 style={{ fontSize: 20, marginBottom: 8 }}>
-              {filter === "live" ? "No live classes right now" : "No classes found"}
-            </h2>
-            <p style={{ color: t.txtDim, marginBottom: 24 }}>
-              {canCreate
-                ? "Schedule a class to get started!"
-                : "Check back later for upcoming classes."}
-            </p>
-            {canCreate && (
-              <button onClick={() => navigate("/classes/create")} style={S.createBtn}>
-                + Schedule Class
-              </button>
-            )}
-          </div>
-        ) : (
-          <div style={S.grid}>
-            {filtered.map((cls) => {
-              const status = getStatus(cls);
-              const isHost = cls.host_id === profile?.id;
-              return (
-                <div key={cls.id} style={S.card}>
-                  <div style={S.cardHeader}>
-                    <span style={{ ...S.statusBadge(status.color, status.bg) }}>
-                      {status.label === "Live Now" && <span style={S.liveDot} />}
-                      {status.label}
-                    </span>
-                    {isHost && <span style={S.hostBadge}>HOST</span>}
-                  </div>
-                  <h3 style={S.cardTitle}>{cls.title}</h3>
-                  {cls.description && (
-                    <p style={S.cardDesc}>{cls.description}</p>
-                  )}
-                  <div style={S.cardMeta}>
-                    <span style={S.metaItem}><Icon name="user" size={12} /> {cls.host_name || "Unknown"}</span>
-                    <span style={S.metaItem}><Icon name="clock" size={12} /> {formatDateTime(cls.scheduled_at)}</span>
-                    <span style={S.metaItem}><Icon name="clock" size={12} /> {cls.duration_min} min</span>
-                    {cls.subject && <span style={S.metaItem}><Icon name="book" size={12} /> {cls.subject}</span>}
-                  </div>
-                  <div style={S.cardActions}>
-                    {(status.label === "Live Now" || isHost) ? (
-                      <button
-                        onClick={() => navigate(`/classes/${cls.id}`)}
-                        style={S.joinBtn}
-                      >
-                        {status.label === "Live Now" ? <><Icon name="play" size={13} /> Join Now</> : <><Icon name="play" size={13} /> Start Class</>}
-                      </button>
-                    ) : status.label !== "Ended" ? (
-                      <button
-                        onClick={() => navigate(`/classes/${cls.id}`)}
-                        style={S.viewBtn}
-                      >
-                        View Details
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: 12, color: t.txtDim }}>Class ended</span>
-                    )}
-                    {isHost && cls.status !== "ended" && (
-                      <button
-                        onClick={async () => {
-                          await supabase.from("live_classes").update({ status: "ended" }).eq("id", cls.id);
-                          loadClasses();
-                        }}
-                        style={S.endBtn}
-                      >
-                        End Class
-                      </button>
-                    )}
+      {moduleId && (
+        <div className="tv-filter-chip">
+          <span>Showing classes for <strong>{moduleTitle || "…"}</strong></span>
+          <button type="button" className="adm-link tv-chip-clear" onClick={() => setParams({})}>Show all classes</button>
+        </div>
+      )}
+
+      {!groups ? (
+        <>
+          <Skeleton height={90} style={{ marginBottom: 16 }} />
+          {[0, 1, 2].map((i) => <Skeleton key={i} height={60} style={{ marginBottom: 10 }} />)}
+        </>
+      ) : (
+        <>
+          {groups.live.map((c) => {
+            const mine = c.host_id === profile?.id;
+            return (
+              <section key={c.id} className="st-next st-live">
+                <div className="st-next-text">
+                  <div className="st-next-kicker"><span className="st-live-dot" aria-hidden="true" /> Live now{c.host_name ? ` with ${hostLabel(c.host_name)}` : ""}</div>
+                  <div className="st-next-title">{c.title}</div>
+                  <div className="st-next-sub">
+                    Started {clock(c.scheduled_at)}, {c.duration_min} min{c.subject ? `. ${c.subject}` : ""}
                   </div>
                 </div>
-              );
-            })}
+                <div className="st-live-actions">
+                  {mine && <Button variant="ghost" className="st-danger-text" onClick={() => setEnding(c)}>End class</Button>}
+                  <Button variant="primary" to={`/classes/${c.id}`}>{mine ? "Open room" : "Join class"}</Button>
+                </div>
+              </section>
+            );
+          })}
+
+          <div className="adm-toolbar">
+            <Segment label="Show" value={view} onChange={setView} options={options} />
           </div>
-        )}
-      </main>
-    </div>
+
+          {list.length === 0 ? (
+            <EmptyState
+              title={view === "past" ? "No past classes" : view === "hosting" ? "You aren't hosting any classes" : "No classes scheduled"}
+              action={canHost && view !== "past" && <Button to="/classes/create">Schedule a class</Button>}
+            >
+              {view === "upcoming" && !canHost && (groups.live.length ? "The class above is the only one right now." : "Your teachers' classes appear here as soon as they're scheduled.")}
+            </EmptyState>
+          ) : (
+            days.map((d) => (
+              <section key={d.label} className="st-day">
+                <h2 className="st-day-label">{d.label}</h2>
+                <ul className="st-day-list">
+                  {d.items.map((c) => <ClassRow key={c.id} c={c} now={now} mine={c.host_id === profile?.id} onEnd={() => setEnding(c)} />)}
+                </ul>
+              </section>
+            ))
+          )}
+        </>
+      )}
+
+      {ending && (
+        <Dialog
+          title="End this class?"
+          onClose={() => setEnding(null)}
+          footer={
+            <>
+              <Button onClick={() => setEnding(null)}>Keep it</Button>
+              <Button variant="danger" onClick={endClass} disabled={busy}>{busy ? "Ending…" : "End class"}</Button>
+            </>
+          }
+        >
+          <p>"{ending.title}" moves to Past and students can no longer join it.</p>
+        </Dialog>
+      )}
+      {toast}
+    </>
   );
 }
 
-const makeStyles = (t) => {
-  const ORG = t.accent;
-  return {
-  page: { minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "Inter,sans-serif" },
-  nav: {
-    display: "flex", alignItems: "center", justifyContent: "space-between",
-    padding: "16px 32px", borderBottom: "1px solid " + t.border, background: t.surface,
-    position: "sticky", top: 0, zIndex: 100,
-  },
-  navLeft: { display: "flex", alignItems: "center", gap: 16 },
-  backLink: { color: t.txtDim, textDecoration: "none", fontSize: 13 },
-  brand: { fontFamily: "'Space Grotesk',sans-serif", fontSize: 18, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 8 },
-  createBtn: {
-    display: "inline-flex", alignItems: "center", gap: 6,
-    background: "linear-gradient(135deg,#FF5A1F,#ef4444)", color: t.accentInk, border: "none",
-    padding: "8px 20px", borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: "pointer",
-  },
-  main: { maxWidth: 1100, margin: "0 auto", padding: "32px 32px" },
-
-  // Tabs
-  tabs: { display: "flex", gap: 4, marginBottom: 28, background: t.card, borderRadius: 10, padding: 4, width: "fit-content" },
-  tab: {
-    background: "transparent", border: "none", color: t.txtDim, padding: "8px 16px",
-    borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer", transition: "all 0.15s",
-  },
-  tabActive: { background: ORG + "18", color: t.accentLink },
-
-  loading: { textAlign: "center", padding: 60, color: t.txtDim },
-  empty: { textAlign: "center", padding: 80, color: t.txt },
-  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 },
-
-  // Card
-  card: {
-    background: t.card, border: "1px solid " + t.border, borderRadius: 12,
-    padding: "20px 22px", transition: "border-color 0.2s",
-  },
-  cardHeader: { display: "flex", alignItems: "center", gap: 8, marginBottom: 10 },
-  statusBadge: (color, bg) => ({
-    fontSize: 11, fontWeight: 600, color, background: bg,
-    padding: "3px 10px", borderRadius: 100, display: "flex", alignItems: "center", gap: 5,
-  }),
-  liveDot: {
-    width: 6, height: 6, borderRadius: "50%", background: t.danger,
-    animation: "pulse 1.5s infinite",
-  },
-  hostBadge: {
-    fontSize: 10, fontWeight: 700, color: t.accentLink, background: ORG + "18",
-    padding: "2px 8px", borderRadius: 100, letterSpacing: 0.8,
-  },
-  cardTitle: { fontSize: 17, fontWeight: 600, marginBottom: 6 },
-  cardDesc: { fontSize: 13, color: t.txtDim, lineHeight: 1.5, marginBottom: 12 },
-  cardMeta: { display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 },
-  metaItem: { fontSize: 12, color: t.txtDim, display: "inline-flex", alignItems: "center", gap: 4 },
-  cardActions: { display: "flex", gap: 8, alignItems: "center" },
-  joinBtn: {
-    display: "inline-flex", alignItems: "center", gap: 6,
-    background: "linear-gradient(135deg,#F87171,#ef4444)", color: t.accentInk, border: "none",
-    padding: "8px 20px", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer",
-    animation: "pulse 2s infinite",
-  },
-  viewBtn: {
-    display: "inline-flex", alignItems: "center", gap: 6,
-    background: "transparent", border: "1px solid " + t.border, color: t.txt,
-    padding: "7px 16px", borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: "pointer",
-  },
-  endBtn: {
-    background: "transparent", border: "1px solid rgba(248,113,113,0.3)", color: t.danger,
-    padding: "7px 14px", borderRadius: 8, fontSize: 12, cursor: "pointer", marginLeft: "auto",
-  },
-  };
-};
+function ClassRow({ c, now, mine, onEnd }) {
+  const soon = c.phase === "upcoming" ? startsIn(c.scheduled_at, now) : null;
+  return (
+    <li className="st-class">
+      <div className="st-class-time">
+        <span className="st-class-clock">{clock(c.scheduled_at)}</span>
+        <span className="st-class-dur">{c.duration_min} min</span>
+      </div>
+      <div className="st-grow st-class-main">
+        <div className="st-class-title">{c.title}</div>
+        <div className="st-module-sub">
+          {c.host_name && <span>{mine ? "You're hosting" : `with ${hostLabel(c.host_name)}`}</span>}
+          {c.subject && <span>{c.subject}</span>}
+          {soon && <Badge tone="warn">Starts {soon}</Badge>}
+          {c.phase === "ended" && <span>Ended</span>}
+        </div>
+        {c.description && <div className="st-class-desc">{c.description}</div>}
+      </div>
+      {c.phase !== "ended" && (
+        <div className="st-class-actions">
+          {mine && <Button variant="ghost" className="st-danger-text" onClick={onEnd}>End</Button>}
+          {mine ? (
+            <Button variant="primary" to={`/classes/${c.id}`}>Start</Button>
+          ) : (
+            <Link className="adm-btn" to={`/classes/${c.id}`}>Details</Link>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

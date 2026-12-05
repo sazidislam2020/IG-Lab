@@ -87,8 +87,8 @@ export default function App() {
             }
           />
 
-          {/* Signed-in home, courses, leaderboard and profile share the
-              sidebar shell; it shows each role its own navigation. */}
+          {/* Signed-in home, courses, classes, projects, leaderboard and
+              profile share the sidebar shell; it shows each role its own navigation. */}
           <Route
             element={
               <ProtectedRoute>
@@ -101,6 +101,8 @@ export default function App() {
             <Route path="/courses/:courseId" element={<CourseDetailPage />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/profile" element={<StudentProfile />} />
+            <Route path="/classes" element={<LiveClassesPage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
           </Route>
 
           {/* Teacher area — same shell as admin (sidebar + top bar); the
@@ -160,15 +162,6 @@ export default function App() {
           </Route>
           <Route path="/super-admin" element={<Navigate to="/admin" replace />} />
 
-          {/* Projects */}
-          <Route
-            path="/projects"
-            element={
-              <ProtectedRoute>
-                <ProjectsPage />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="/projects/:projectId"
             element={
@@ -178,15 +171,6 @@ export default function App() {
             }
           />
 
-          {/* Live Classes */}
-          <Route
-            path="/classes"
-            element={
-              <ProtectedRoute>
-                <LiveClassesPage />
-              </ProtectedRoute>
-            }
-          />
           <Route
             path="/classes/create"
             element={

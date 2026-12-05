@@ -102,6 +102,8 @@ const SHARED_TITLES = [
   { to: "/leaderboard", label: "Leaderboard" },
   { to: "/profile", label: "Profile" },
   { to: "/courses", label: "Courses" },
+  { to: "/classes", label: "Live classes" },
+  { to: "/projects", label: "Projects" },
 ];
 
 function pageTitle(pathname, nav) {

@@ -73,7 +73,7 @@ export default function CreateClass() {
 
     const insertData = {
       host_id: profile.id,
-      host_name: profile.full_name || profile.email || "Instructor",
+      host_name: profile.full_name?.trim() || profile.email?.split("@")[0] || "Instructor",
       title: title.trim(),
       description: description.trim(),
       subject: subject.trim(),
