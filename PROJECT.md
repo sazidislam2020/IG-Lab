@@ -26,6 +26,8 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `aef42f2` Rebuilt admin Users + Site settings pages; checkboxes/selects visible again app-wide; `npm run lint` now covers `.jsx`
 - `ca853f2` Update this list
 - `7b8de27` Rebuilt admin Courses page (tables, switches, dialogs, URL-based navigation)
+- `4d6a381` Update this list
+- `85cb887` Rebuilt admin Approvals, Audit log and Analytics pages
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
