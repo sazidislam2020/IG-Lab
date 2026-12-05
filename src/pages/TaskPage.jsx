@@ -129,67 +129,33 @@ export default function TaskPage() {
     setIsRunning(true);
     setRightTab('output');
 
-    // Run the code first
-    let outputText = '';
-    if (task?.language === 'javascript') {
-      try {
-        const logs = [];
-        const fakeConsole = {
-          log: (...args) => logs.push(args.map(a => String(a)).join(' ')),
-          error: (...args) => logs.push('ERROR: ' + args.map(a => String(a)).join(' ')),
-        };
-        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-        const fn = new AsyncFunction('console', code);
-        await fn(fakeConsole);
-        outputText = logs.join('\n');
-        setOutput(logs.length > 0 ? logs : ['(no output)']);
-      } catch (err) {
-        outputText = 'Error: ' + err.message;
-        setOutput([outputText]);
+    // The server runs the code and grades it (supabase/functions/submit-task),
+    // so the output can't be edited in the browser. If the runner is down the
+    // server saves nothing and the one attempt stays available.
+    let sub = null;
+    try {
+      const { data, error } = await supabase.functions.invoke('submit-task', {
+        body: { task_id: taskId, code },
+      });
+      if (error) {
+        let msg = error.message;
+        try {
+          const body = await error.context?.json?.();
+          if (body?.error) msg = body.error;
+        } catch { /* keep the generic message */ }
+        throw new Error(msg);
       }
-    } else {
-      try {
-        const result = await executeCode({ language: task.language, code });
-        outputText = result.stdout || result.compile_output || '';
-        const lines = [];
-        if (result.status_id && result.status_id !== 3) lines.push('[error] ' + result.status);
-        if (result.compile_output) lines.push(result.compile_output);
-        if (result.stdout) lines.push(...result.stdout.split('\n'));
-        if (result.stderr) lines.push('[stderr] ' + result.stderr);
-        setOutput(lines.length > 0 ? lines : ['(no output)']);
-      } catch (err) {
-        // The code runner itself failed (offline, rate-limited, service down).
-        // That is not the student's fault, so do NOT save a submission: it
-        // would be graded as failed and lock this one-attempt task for good.
-        setOutput([
-          '[error] Could not reach the code runner: ' + err.message,
-          'Nothing was submitted — your attempt is still available. Please try again in a moment.',
-        ]);
-        setIsRunning(false);
-        return;
-      }
-    }
-
-    // Save submission (unique task_id + user_id — second attempt fails here).
-    // SECURITY: the server grades it — passed/points are recomputed in a
-    // BEFORE INSERT trigger from the task's expected output, and points are
-    // awarded server-side, so nothing here can be forged by the client.
-    const { data: sub, error: subErr } = await supabase
-      .from('submissions')
-      .insert({
-        user_id: user.id,
-        task_id: taskId,
-        code,
-        language: task.language,
-        output: outputText,
-      })
-      .select()
-      .single();
-
-    if (subErr) {
+      sub = data.submission;
+      const r = data.run || {};
+      const lines = [];
+      if (r.status_id && r.status_id !== 3) lines.push('[error] ' + r.status);
+      if (r.compile_output) lines.push(r.compile_output);
+      if (r.stdout && task.language !== 'html' && task.language !== 'css') lines.push(...r.stdout.split('\n'));
+      if (r.stderr) lines.push('[stderr] ' + r.stderr);
+      setOutput(lines.length > 0 ? lines : ['(no output)']);
+    } catch (err) {
+      setOutput(['[error] ' + err.message]);
       setIsRunning(false);
-      setRightTab('output');
-      setOutput(['[error] ' + (subErr.message || 'Submission was not saved. One attempt only.')]);
       return;
     }
 

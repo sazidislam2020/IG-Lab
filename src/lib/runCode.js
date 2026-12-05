@@ -1,14 +1,15 @@
 import { supabase } from "./supabase";
 
 /**
- * executeCode — runs code in a sandbox.
+ * executeCode — runs code for the Run button. Nothing is saved.
  *
- * Strategy:
- *  1. Try the Supabase Edge Function "execute-code" (Piston proxy).
- *     This is used when the operator has deployed the function (see
- *     DEPLOY_PISTON.md). If it's not deployed, the call throws and we fall through.
- *  2. Fall back to the public Judge0 CE API, which works with no setup
+ *  1. The "execute-code" edge function, which runs it on Judge0 from the
+ *     server (supabase/functions/execute-code).
+ *  2. If that isn't deployed or fails, the public Judge0 CE API directly
  *     (CORS is open). Language ids: python 100, java 91, c 103, cpp 105.
+ *
+ * Submitting is different: submit-task runs the code on the server and
+ * grades it there, so the browser never reports its own output.
  *
  * Returns: { stdout, stderr, compile_output, status, status_id, time, memory, source }
  */
@@ -22,7 +23,7 @@ const JUDGE0_LANG_MAP = {
 };
 
 export async function executeCode({ language, code }) {
-  // 1. Try the Supabase Edge Function (Piston proxy) if it's deployed
+  // 1. The edge function, if it's deployed
   try {
     const { data, error } = await supabase.functions.invoke("execute-code", {
       body: { language, code },
@@ -33,14 +34,14 @@ export async function executeCode({ language, code }) {
         stderr: data.stderr || "",
         compile_output: data.compile_output || "",
         status: data.status || "Accepted",
-        status_id: 3,
+        status_id: data.status_id || 3,
         time: data.time,
         memory: data.memory,
-        source: "piston",
+        source: "server",
       };
     }
   } catch {
-    // Edge function not deployed — fall through to Judge0
+    // Not deployed or unreachable: fall through to Judge0 directly
   }
 
   // 2. Fall back to the public Judge0 CE API

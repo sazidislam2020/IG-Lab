@@ -1,92 +1,35 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+// The Run button: runs code on Judge0 and returns the result. Nothing is
+// saved. (This used to call the public Piston API at emkc.org, which now
+// only accepts whitelisted callers.) Requires a signed-in user.
 
-const PISTON_URL = Deno.env.get("PISTON_URL") || "https://emkc.org";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { CORS_HEADERS, json, runCode, RunnerError } from "../_shared/judge0.ts";
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const MAX_CODE = 64 * 1024;
 
-serve(async (req: Request) => {
-  // Handle CORS preflight
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: CORS_HEADERS });
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+
+  const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") || "" } },
+  });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return json({ error: "Sign in to run code" }, 401);
+
+  let body: { language?: string; code?: string; stdin?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "Send JSON with language and code" }, 400);
   }
+  const { language, code, stdin } = body;
+  if (!language || typeof code !== "string") return json({ error: "language and code are required" }, 400);
+  if (code.length > MAX_CODE) return json({ error: "The code is too long to run" }, 413);
 
   try {
-    const { language, version, code, stdin } = await req.json();
-
-    if (!language || !code) {
-      return new Response(
-        JSON.stringify({ error: "language and code are required" }),
-        { status: 400, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Map our language names to Piston language identifiers
-    const langMap: Record<string, { language: string; version?: string }> = {
-      javascript: { language: "javascript", version: "18.15.0" },
-      python: { language: "python", version: "3.10.0" },
-      java: { language: "java", version: "15.0.2" },
-      c: { language: "c", version: "10.2.0" },
-      cpp: { language: "c++", version: "10.2.0" },
-      ruby: { language: "ruby", version: "3.0.1" },
-      go: { language: "go", version: "1.16.2" },
-      rust: { language: "rust", version: "1.68.2" },
-      typescript: { language: "typescript", version: "5.0.3" },
-      php: { language: "php", version: "8.2.3" },
-      swift: { language: "swift", version: "5.3.3" },
-      kotlin: { language: "kotlin", version: "1.8.20" },
-    };
-
-    const langInfo = langMap[language] || { language, version: version || "*" };
-
-    // Call Piston API
-    const pistonResponse = await fetch(`${PISTON_URL}/api/v2/execute`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        language: langInfo.language,
-        version: langInfo.version || "*",
-        files: [{ content: code }],
-        stdin: stdin || "",
-        run_timeout: 10000,
-        compile_timeout: 10000,
-      }),
-    });
-
-    if (!pistonResponse.ok) {
-      const errText = await pistonResponse.text();
-      return new Response(
-        JSON.stringify({ error: `Piston error: ${errText}` }),
-        { status: 502, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
-      );
-    }
-
-    const result = await pistonResponse.json();
-
-    // Extract meaningful output
-    const stdout = result.run?.stdout || "";
-    const stderr = result.run?.stderr || "";
-    const code_ = result.run?.code;
-    const compileOutput = result.compile?.stderr || "";
-
-    return new Response(
-      JSON.stringify({
-        stdout,
-        stderr,
-        compileOutput,
-        exitCode: code_,
-        language: result.language,
-        version: result.version,
-      }),
-      { headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
-    );
-  } catch (err: any) {
-    return new Response(
-      JSON.stringify({ error: err.message || "Internal server error" }),
-      { status: 500, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } }
-    );
+    return json(await runCode(language, code, stdin || ""));
+  } catch (e) {
+    return json({ error: (e as Error).message }, e instanceof RunnerError ? 502 : 500);
   }
 });
