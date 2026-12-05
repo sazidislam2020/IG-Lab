@@ -108,8 +108,10 @@ enabled. Function settings `SITE_URL` and `EMAIL_FROM` (`Ignite Lab <onboarding@
 it only delivers to the Resend account's own address until you verify a domain and change it) are set. Still to do:
 create the Resend API key and add `RESEND_API_KEY` + `EMAIL_WEBHOOK_SECRET` (owner types them), deploy the functions,
 create the webhook, run 0027, fill in the payment settings. Since then: `RESEND_API_KEY` and `EMAIL_WEBHOOK_SECRET` are
-set, and the code is pushed. Still to do: `npx supabase login` and deploy the three functions, the webhook, 0027,
-payment settings.
+set, and the code is pushed. Later on 2026-12-05: `submit-task`, `execute-code` and `send-emails` deployed; webhook
+`send_emails` (email_outbox Insert -> send-emails, timeout 10s, `x-webhook-secret` header) created; a test submission
+was graded through `submit-task`; **0027 run** (no INSERT policy left on `submissions`). Still to do: step 6 (payment
+number, QR, instructions) and the step 7 smoke test of emails.
 
 There is no payment gateway. Students send money by bKash/Nagad/etc., then enter the number they paid from, the
 transaction ID and an optional screenshot or PDF on `/payment`. An admin checks it in **Admin → Payments** and confirms
