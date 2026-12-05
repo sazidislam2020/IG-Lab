@@ -1,6 +1,7 @@
 # Ignite Lab — Project & Push Handoff
 
 Handoff notes for whoever (human or agent) pushes and deploys the pending work.
+**Agents: read [AGENTS.md](AGENTS.md) first** (rules, code map, how emails and access work, live state, open work).
 **No secrets belong in this file.** Credentials live in the owner's password manager / Windows Credential Manager only.
 
 ## Where things are
@@ -232,6 +233,13 @@ remove them) to go back to Resend once you have a domain.
 3. Sign-up confirmation emails come from Supabase Auth, not this function: Authentication → Emails → SMTP Settings →
    host `smtp.gmail.com`, port `465`, username = the Gmail address, password = the same App password, sender email =
    the Gmail address, sender name `Ignite Lab`.
+
+## 2026-12-06: emails editor, sign-in emails, ICP audit round 2 (pushed)
+
+- `34946d2` Admin → Emails (migration 0031, run). `fae03df` sign-in emails through the `auth-email` Send Email
+  hook (deployed, hook on). `c73e520`/`2727d09` [docs/ICP_AUDIT_2.md](docs/ICP_AUDIT_2.md), dashboard trial
+  button, welcome email after confirmation (migration 0032, run), parents' yearly price line.
+- Open work is listed in [AGENTS.md](AGENTS.md) section 9.
 
 ## Still open
 
