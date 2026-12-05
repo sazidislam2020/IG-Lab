@@ -39,7 +39,10 @@ export default function BottomNav() {
 
   const adminItems = [
     { icon: "home", label: "Home", path: "/dashboard" },
-    { icon: "shield", label: "Approve", path: "/admin/approvals" },
+    // Approvals is super-admin only (route guard + RLS); plain admins get Courses.
+    isSuperAdmin
+      ? { icon: "shield", label: "Approve", path: "/admin/approvals" }
+      : { icon: "book", label: "Courses", path: "/admin/courses" },
     { icon: "bolt", label: "Learn", path: "/learn" },
     { icon: "settings", label: "Settings", path: "/admin/site-settings" },
     { icon: "user", label: "Profile", path: "/profile" },

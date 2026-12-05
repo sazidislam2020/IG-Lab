@@ -18,9 +18,9 @@ import { useSubscription } from "../hooks/useSubscription";
  */
 export default function LearnGate({ children }) {
   const navigate = useNavigate();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { colors: t } = useTheme();
-  const { isPaid, loading: subLoading } = useSubscription();
+  const { isPaid, loading: subLoading } = useSubscription(user?.id);
   const [mode, setMode] = useState("free");
   const [loading, setLoading] = useState(true);
 

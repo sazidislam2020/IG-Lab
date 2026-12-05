@@ -236,7 +236,7 @@ export default function Dashboard() {
           <p style={{ color: t.txtSec, fontSize: 16, lineHeight: 1.6, maxWidth: 600 }}>
             {isStudent && "Ready to code? Jump into your courses or pick up where you left off."}
             {isTeacher && "Manage your students, assign tasks, and track progress."}
-            {isAdmin && !isSuperAdmin && "Manage courses, teachers, and student approvals."}
+            {isAdmin && !isSuperAdmin && "Manage courses, teachers, and site settings."}
             {isSuperAdmin && "Full platform control — approve users, manage admins, and view analytics."}
           </p>
         </div>
@@ -367,7 +367,7 @@ export default function Dashboard() {
                     <ActionCard icon="👥" title="Students" desc="Manage accounts" color="#22D3EE" t={t} onClick={() => navigate("/teacher")} />
                     <ActionCard icon="📝" title="Review Submissions" desc="Grade one-attempt tasks" color="#A78BFA" t={t} onClick={() => navigate("/teacher/review")} />
                     <ActionCard icon="📡" title="Start Call" desc="Live video session" color="#F87171" t={t} onClick={() => navigate("/classes/create")} />
-                    <ActionCard icon="📝" title="Courses" desc="Manage content" color="#FF6B2B" t={t} onClick={() => navigate("/admin/courses")} />
+                    <ActionCard icon="📝" title="Courses" desc="Browse course content" color="#FF6B2B" t={t} onClick={() => navigate("/courses")} />
                   </>
                 )}
                 {isAdmin && (

@@ -86,7 +86,7 @@ export default function TeacherDashboard() {
       // Recent submissions
       const { data: recentSubs } = await supabase
         .from('submissions')
-        .select('*, profiles!inner(email, full_name), tasks!inner(title)')
+        .select('*, profiles!submissions_user_id_fkey!inner(email, full_name), tasks!inner(title)')
         .order('created_at', { ascending: false })
         .limit(10);
 

@@ -152,7 +152,7 @@ export default function AdminCourses() {
     // Teachers assigned to this course
     const { data: rows } = await supabase
       .from('course_teachers')
-      .select('id, teacher_id, profiles(full_name, email)')
+      .select('id, teacher_id, profiles!course_teachers_teacher_id_fkey(full_name, email)')
       .eq('course_id', course.id);
     const assigned = (rows || []).map(r => ({
       id: r.id,
@@ -297,21 +297,51 @@ export default function AdminCourses() {
     closeModal(); fetchModules(selectedCourse.id);
   }
 
+  // First level of a course (lowest level_number); creates "Level 1" if the
+  // course has none yet (courses created from this page start without levels).
+  async function getOrCreateCourseLevel(courseId) {
+    const { data: existing, error: readErr } = await supabase
+      .from('levels')
+      .select('id')
+      .eq('course_id', courseId)
+      .order('level_number', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (readErr) { alert('Failed to look up course level: ' + readErr.message); return null; }
+    if (existing) return existing.id;
+    const { data: created, error: createErr } = await supabase
+      .from('levels')
+      .insert({ course_id: courseId, level_number: 1, title: 'Level 1' })
+      .select('id')
+      .single();
+    if (createErr || !created) { alert('Failed to create a level for this course: ' + (createErr?.message || 'no row returned')); return null; }
+    return created.id;
+  }
+
   async function saveTask() {
     if (!form.title || !form.prompt) return;
     // Save the task itself
     const taskData = { title: form.title, prompt: form.prompt, language: form.language, starter_code: form.starter_code, expected_output: form.expected_output || null, points_value: parseInt(form.points_value) };
     let taskId;
     if (editingItem) {
-      await supabase.from('tasks').update(taskData).eq('id', editingItem.task_id || editingItem.id);
+      const { error } = await supabase.from('tasks').update(taskData).eq('id', editingItem.task_id || editingItem.id);
+      if (error) { alert('Failed to save task: ' + error.message); return; }
       taskId = editingItem.task_id || editingItem.id;
     } else {
-      const { data: newTask } = await supabase.from('tasks').insert(taskData).select().single();
-      taskId = newTask?.id;
+      // tasks.level_id is NOT NULL, and completion/certificates/rosters resolve a
+      // task's course through its level — so attach it to a level of this course.
+      const levelId = await getOrCreateCourseLevel(selectedCourse.id);
+      if (!levelId) return;
+      const { data: newTask, error } = await supabase
+        .from('tasks')
+        .insert({ ...taskData, level_id: levelId })
+        .select()
+        .single();
+      if (error || !newTask) { alert('Failed to create task: ' + (error?.message || 'no row returned')); return; }
+      taskId = newTask.id;
       // Link to module
-      if (taskId) {
-        await supabase.from('module_tasks').insert({ module_id: selectedModule.id, task_id: taskId, task_order: tasks.length });
-      }
+      const { error: linkErr } = await supabase.from('module_tasks').insert({ module_id: selectedModule.id, task_id: taskId, task_order: tasks.length });
+      if (linkErr) { alert('Task created but could not be linked to the module: ' + linkErr.message); return; }
     }
     closeModal(); fetchTasks(selectedModule.id);
   }

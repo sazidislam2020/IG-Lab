@@ -62,11 +62,12 @@ export default function AdminAnalytics() {
       .select("points");
     const totalPoints = (pointsData || []).reduce((sum, p) => sum + p.points, 0);
 
-    // 6. Revenue (from subscriptions)
-    const { data: subsData } = await supabase
-      .from("subscriptions")
-      .select("amount");
-    const totalRevenue = (subsData || []).reduce((sum, s) => sum + (s.amount || 0), 0);
+    // 6. Revenue (completed payments; amount is numeric, so PostgREST returns a string)
+    const { data: paymentsData } = await supabase
+      .from("payments")
+      .select("amount")
+      .eq("status", "completed");
+    const totalRevenue = (paymentsData || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
 
     setStats({
       totalUsers: totalUsers || 0,

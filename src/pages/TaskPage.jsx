@@ -158,8 +158,15 @@ export default function TaskPage() {
         if (result.stderr) lines.push('[stderr] ' + result.stderr);
         setOutput(lines.length > 0 ? lines : ['(no output)']);
       } catch (err) {
-        outputText = '[error] ' + err.message;
-        setOutput([outputText]);
+        // The code runner itself failed (offline, rate-limited, service down).
+        // That is not the student's fault, so do NOT save a submission: it
+        // would be graded as failed and lock this one-attempt task for good.
+        setOutput([
+          '[error] Could not reach the code runner: ' + err.message,
+          'Nothing was submitted — your attempt is still available. Please try again in a moment.',
+        ]);
+        setIsRunning(false);
+        return;
       }
     }
 
