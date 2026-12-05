@@ -221,7 +221,15 @@ function SettingField({ setting, value, changed, onChange }) {
       {(id) => {
         switch (setting.setting_type) {
           case "textarea":
-            return <textarea id={id} className="adm-textarea" rows={3} value={value} onChange={(e) => onChange(e.target.value)} />;
+            return (
+              <textarea
+                id={id}
+                className="adm-textarea"
+                rows={Math.min(10, Math.max(3, (value || "").split("\n").length + 1))}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+              />
+            );
           case "color":
             return <ColorField id={id} value={value} onChange={onChange} />;
           case "image":

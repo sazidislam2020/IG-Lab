@@ -56,10 +56,18 @@ export default function AdminPayments() {
     );
   }, [groups, tab, query]);
 
+  // Open the tab during the click (popup blockers refuse tabs opened after
+  // an await), then point it at a 5-minute signed link.
   async function openProof(path) {
+    const win = window.open("about:blank", "_blank");
+    if (win) win.opener = null;
     const { data, error: err } = await supabase.storage.from("payment-proofs").createSignedUrl(path, 300);
-    if (err || !data?.signedUrl) return showToast(`Couldn't open the proof${err ? `: ${err.message}` : ""}`, "error");
-    window.open(data.signedUrl, "_blank", "noopener");
+    if (err || !data?.signedUrl) {
+      win?.close();
+      return showToast(`Couldn't open the proof${err ? `: ${err.message}` : ""}`, "error");
+    }
+    if (win) win.location.href = data.signedUrl;
+    else window.location.assign(data.signedUrl);
   }
 
   async function copy(text) {
@@ -130,28 +138,30 @@ export default function AdminPayments() {
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.id}>
-                      <td className="adm-cell-primary">
+                      <td className="adm-cell-primary st-pay-who">
                         <div className="adm-person-text">
                           <div className="adm-person-name">{displayName(r.student)}</div>
                           <div className="adm-person-sub">{r.student?.email}</div>
                         </div>
                       </td>
                       <td data-label="For">{itemLabel(r)}</td>
-                      <td data-label="Amount" className="adm-cell-right tv-num">{taka(r.amount)}</td>
+                      <td data-label="Amount" className="adm-cell-right tv-num st-pay-amount-cell">{taka(r.amount)}</td>
                       <td data-label="Paid from" className="tv-num">
-                        {r.payer_number}
-                        <span className="adm-cell-muted"> by {r.method}</span>
+                        <div className="st-pay-payer">
+                          <div>{r.payer_number}</div>
+                          <div className="adm-person-sub">{r.method}</div>
+                        </div>
                       </td>
                       <td data-label="Transaction ID">
-                        <button type="button" className="adm-link st-pay-mono" onClick={() => copy(r.transaction_id)} title="Copy">
+                        <button type="button" className="st-pay-trx st-pay-mono" onClick={() => copy(r.transaction_id)} title="Copy transaction ID">
                           {r.transaction_id}
                         </button>
                       </td>
-                      <td data-label={tab === "pending" ? "Sent" : "Reviewed"} title={fullDate(tab === "pending" ? r.created_at : r.reviewed_at)}>
+                      <td className="st-pay-when" data-label={tab === "pending" ? "Sent" : "Reviewed"} title={fullDate(tab === "pending" ? r.created_at : r.reviewed_at)}>
                         {timeAgo(tab === "pending" ? r.created_at : r.reviewed_at)}
                         {r.admin_note && <div className="st-pay-note">{r.admin_note}</div>}
                       </td>
-                      <td className="adm-cell-right">
+                      <td className="adm-cell-right st-pay-actions-cell">
                         <div className="st-pay-row-actions">
                           {r.proof_path && (
                             <Button variant="ghost" onClick={() => openProof(r.proof_path)}>
@@ -228,7 +238,7 @@ function Decide({ row, approve, onClose, onDone }) {
       }
     >
       {approve ? (
-        <p>
+        <p className="st-pay-dialog-text">
           Only confirm if <strong>{taka(row.amount)}</strong> from <strong>{row.payer_number}</strong> with transaction ID{" "}
           <strong className="st-pay-mono">{row.transaction_id}</strong> is in your {row.method} account.{" "}
           {row.kind === "plan"
@@ -236,7 +246,7 @@ function Decide({ row, approve, onClose, onDone }) {
             : `${name}'s certificate unlocks right away.`}
         </p>
       ) : (
-        <p>
+        <p className="st-pay-dialog-text">
           {name} keeps their current access and gets an email with your reason, so they can check the transaction ID and send it again.
         </p>
       )}
