@@ -12,6 +12,9 @@ const ACTIONS = {
   assign_role: { label: "Role changed", tone: "violet", group: "roles" },
   update_name: { label: "Name changed", tone: "info", group: "account" },
   send_password_reset: { label: "Password reset sent", tone: "info", group: "account" },
+  email_template_saved: { label: "Email changed", tone: "violet", group: "emails" },
+  email_template_deleted: { label: "Email deleted", tone: "warn", group: "emails" },
+  email_sent: { label: "Email sent", tone: "info", group: "emails" },
 };
 
 const GROUPS = [
@@ -19,6 +22,7 @@ const GROUPS = [
   { value: "access", label: "Access" },
   { value: "roles", label: "Roles" },
   { value: "account", label: "Account" },
+  { value: "emails", label: "Emails" },
 ];
 
 const actionsIn = (group) => Object.keys(ACTIONS).filter((a) => ACTIONS[a].group === group);
@@ -34,6 +38,12 @@ function describe(log) {
       return d.full_name ? `Now "${d.full_name}"` : "Name cleared";
     case "send_password_reset":
       return "Reset link emailed";
+    case "email_template_saved":
+      return `${d.name || d.key}${d.enabled === false ? " (switched off)" : ""}`;
+    case "email_template_deleted":
+      return d.name || d.key || "";
+    case "email_sent":
+      return `${d.name || d.key} to ${d.audience === "one" ? "1 person" : `${d.count} (${d.audience})`}`;
     default:
       return "";
   }

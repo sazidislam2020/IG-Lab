@@ -212,6 +212,11 @@ Google Analytics loading only after cookie consent; link previews (`og-image.png
 
 Done on 2026-12-05: steps 1–4, code pushed (a6b1532) and live on Vercel.
 
+Email now goes through Brevo. Super admins edit every email (subject, text, footer, on/off) in
+**Admin → Emails** (`/admin/emails`, migration 0031); the defaults live in
+`supabase/functions/_shared/emailTemplates.js`. Sign-up confirmation and password-reset emails are
+Supabase Auth emails and are edited in the Supabase dashboard (Authentication → Emails).
+
 ### Email without a domain (Gmail)
 
 Resend only delivers to the account owner until a domain is verified, so `send-emails` can send through Gmail instead

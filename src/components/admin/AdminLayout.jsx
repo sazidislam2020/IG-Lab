@@ -46,6 +46,7 @@ const NAV = [
   {
     heading: "Platform",
     items: [
+      { to: "/admin/emails", label: "Emails", icon: "mail", superOnly: true },
       { to: "/admin/designs", label: "Certificates", icon: "palette" },
       { to: "/admin/site-settings", label: "Site settings", icon: "settings" },
       { to: "/learn", label: "Learning engine", icon: "bolt" },

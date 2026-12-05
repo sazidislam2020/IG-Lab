@@ -56,6 +56,7 @@ import Privacy from "./pages/Privacy";
 import ParentDashboard from "./pages/ParentDashboard";
 import AdminSchools from "./pages/admin/AdminSchools";
 import AdminPartners from "./pages/admin/AdminPartners";
+import AdminEmails from "./pages/admin/AdminEmails";
 import AdminGrowth from "./pages/admin/AdminGrowth";
 
 // The robot lab pulls in three.js and the Rapier physics engine: load it only when opened.
@@ -203,6 +204,14 @@ export default function App() {
               element={
                 <ProtectedRoute requiredRole="super_admin">
                   <AdminSubscriptions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/emails"
+              element={
+                <ProtectedRoute requiredRole="super_admin">
+                  <AdminEmails />
                 </ProtectedRoute>
               }
             />
