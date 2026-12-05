@@ -80,15 +80,20 @@ export default function AdminLayout() {
   useEffect(() => {
     if (!isSuperAdmin) return;
     let cancelled = false;
-    supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending")
-      .then(({ count }) => {
-        if (!cancelled) setCounts((c) => ({ ...c, pending: count || 0 }));
-      });
+    const load = () =>
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending")
+        .then(({ count }) => {
+          if (!cancelled) setCounts((c) => ({ ...c, pending: count || 0 }));
+        });
+    load();
+    // Pages that approve or decline people fire this so the badge stays current.
+    window.addEventListener("admin:counts-changed", load);
     return () => {
       cancelled = true;
+      window.removeEventListener("admin:counts-changed", load);
     };
   }, [isSuperAdmin, location.pathname]);
 

@@ -1,223 +1,237 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { PageHeader } from "../components/admin/ui";
-import { useTheme } from "../contexts/ThemeContext";
+import { PageHeader, Panel, Badge, EmptyState, Skeleton } from "../components/admin/ui";
+import "./AdminAnalytics.css";
+
+const MONTHS = 6;
+const taka = (n) => `৳${Math.round(n).toLocaleString()}`;
+const headCount = (q) => q.then(({ count, error }) => (error ? null : count || 0));
+
+async function loadCourses() {
+  const withCerts = await supabase
+    .from("courses")
+    .select("id, title, is_free, course_enrollments(count), certificates(count)")
+    .order("created_at");
+  if (!withCerts.error) return withCerts.data || [];
+  // Fall back if certificates can't be embedded (older schema or policy).
+  const plain = await supabase.from("courses").select("id, title, is_free, course_enrollments(count)").order("created_at");
+  return plain.data || [];
+}
 
 export default function AdminAnalytics() {
-  const { colors: t } = useTheme();
-  const [stats, setStats] = useState({
-    totalUsers: 0,
-    pendingApprovals: 0,
-    totalCourses: 0,
-    totalEnrollments: 0,
-    totalSubmissions: 0,
-    passedSubmissions: 0,
-    totalPoints: 0,
-    totalRevenue: 0,
-  });
-  const [courseStats, setCourseStats] = useState([]);
-  const [recentActivity, setRecentActivity] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetchAnalytics();
+    let cancelled = false;
+    (async () => {
+      try {
+        const [students, teachers, enrollments, submissions, passed, board, payments, courses] = await Promise.all([
+          headCount(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("status", "approved")),
+          headCount(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "teacher").eq("status", "approved")),
+          headCount(supabase.from("course_enrollments").select("id", { count: "exact", head: true })),
+          headCount(supabase.from("submissions").select("id", { count: "exact", head: true })),
+          headCount(supabase.from("submissions").select("id", { count: "exact", head: true }).eq("passed", true)),
+          // Server-side totals per student; avoids downloading every points_ledger row.
+          supabase.rpc("get_leaderboard", { p_limit: 1000 }).then(({ data: d }) => d || []),
+          supabase.from("payments").select("amount, paid_at, created_at").eq("status", "completed").then(({ data: d }) => d || []),
+          loadCourses(),
+        ]);
+        if (cancelled) return;
+        setData({ students, teachers, enrollments, submissions, passed, board, payments, courses });
+      } catch (e) {
+        if (!cancelled) setError(e.message || String(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  async function fetchAnalytics() {
-    setLoading(true);
-
-    // 1. Users
-    const { count: totalUsers } = await supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true });
-
-    const { count: pendingApprovals } = await supabase
-      .from("profiles")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "pending");
-
-    // 2. Courses
-    const { count: totalCourses } = await supabase
-      .from("courses")
-      .select("id", { count: "exact", head: true });
-
-    // 3. Enrollments
-    const { count: totalEnrollments } = await supabase
-      .from("course_enrollments")
-      .select("id", { count: "exact", head: true });
-
-    // 4. Submissions
-    const { count: totalSubmissions } = await supabase
-      .from("submissions")
-      .select("id", { count: "exact", head: true });
-
-    const { count: passedSubmissions } = await supabase
-      .from("submissions")
-      .select("id", { count: "exact", head: true })
-      .eq("passed", true);
-
-    // 5. Total points
-    const { data: pointsData } = await supabase
-      .from("points_ledger")
-      .select("points");
-    const totalPoints = (pointsData || []).reduce((sum, p) => sum + p.points, 0);
-
-    // 6. Revenue (completed payments; amount is numeric, so PostgREST returns a string)
-    const { data: paymentsData } = await supabase
-      .from("payments")
-      .select("amount")
-      .eq("status", "completed");
-    const totalRevenue = (paymentsData || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-
-    setStats({
-      totalUsers: totalUsers || 0,
-      pendingApprovals: pendingApprovals || 0,
-      totalCourses: totalCourses || 0,
-      totalEnrollments: totalEnrollments || 0,
-      totalSubmissions: totalSubmissions || 0,
-      passedSubmissions: passedSubmissions || 0,
-      totalPoints,
-      totalRevenue,
-    });
-
-    // 7. Course stats
-    const { data: courses } = await supabase
-      .from("courses")
-      .select("id, title, is_free");
-
-    const courseStatsArr = [];
-    for (const course of courses || []) {
-      const { count: enrollments } = await supabase
-        .from("course_enrollments")
-        .select("id", { count: "exact", head: true })
-        .eq("course_id", course.id);
-
-      courseStatsArr.push({
-        ...course,
-        enrollments: enrollments || 0,
-      });
-    }
-    courseStatsArr.sort((a, b) => b.enrollments - a.enrollments);
-    setCourseStats(courseStatsArr);
-
-    // 8. Recent activity (last 10 submissions)
-    const { data: recentSubs } = await supabase
-      .from("submissions")
-      .select("*, profiles:user_id(full_name, email), tasks!inner(title)")
-      .order("created_at", { ascending: false })
-      .limit(10);
-
-    setRecentActivity(recentSubs || []);
-    setLoading(false);
-  }
-
-  if (loading) {
+  if (error) {
     return (
-      <div style={{ minHeight: "100vh", background: t.bg, display: "flex", alignItems: "center", justifyContent: "center", color: t.txtDim }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 36, marginBottom: 12, animation: "spin 1s linear infinite" }}>📊</div>
-          <p>Loading analytics...</p>
-        </div>
-      </div>
+      <>
+        <PageHeader title="Analytics" />
+        <div className="adm-notice adm-notice-danger">Could not load analytics: {error}</div>
+      </>
     );
   }
 
-  const passRate = stats.totalSubmissions > 0
-    ? Math.round((stats.passedSubmissions / stats.totalSubmissions) * 100)
-    : 0;
-
   return (
-    <div style={{ minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "'Inter',sans-serif" }}>
-      <PageHeader title="Analytics" description="Users, courses, submissions and revenue across the platform." />
-
-      <main>
-        {/* Stats Grid */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 16, marginBottom: 40 }}>
-          <StatCard icon="👥" value={stats.totalUsers} label="Total Users" color="#38BDF8" t={t} />
-          <StatCard icon="⏳" value={stats.pendingApprovals} label="Pending Approvals" color="#FACC15" t={t} />
-          <StatCard icon="📚" value={stats.totalCourses} label="Courses" color="#A78BFA" t={t} />
-          <StatCard icon="📋" value={stats.totalEnrollments} label="Enrollments" color="#4ADE80" t={t} />
-          <StatCard icon="✅" value={`${passRate}%`} label="Pass Rate" color="#FF6B2B" t={t} />
-          <StatCard icon="⭐" value={stats.totalPoints.toLocaleString()} label="Points Earned" color="#FFB238" t={t} />
-          <StatCard icon="💰" value={`৳${stats.totalRevenue.toLocaleString()}`} label="Revenue" color="#4ADE80" t={t} />
-          <StatCard icon="📝" value={stats.totalSubmissions} label="Submissions" color="#22D3EE" t={t} />
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
-          {/* Course Enrollment Stats */}
-          <div>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>📚 Course Enrollments</h2>
-            <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
-              {courseStats.length === 0 ? (
-                <div style={{ padding: 40, textAlign: "center", color: t.txtDim }}>No courses yet</div>
-              ) : (
-                courseStats.map((course, i) => (
-                  <div key={course.id} style={{ padding: "14px 18px", borderBottom: i < courseStats.length - 1 ? `1px solid ${t.border}` : "none", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: t.txt }}>{course.title}</div>
-                      <div style={{ fontSize: 12, color: t.txtDim }}>
-                        {course.is_free ? "Free" : "Paid"}
-                      </div>
-                    </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ fontSize: 18, fontWeight: 700, color: "#FF6B2B" }}>{course.enrollments}</div>
-                      <div style={{ fontSize: 11, color: t.txtDim }}>enrolled</div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          {/* Recent Activity */}
-          <div>
-            <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 16 }}>⚡ Recent Activity</h2>
-            <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
-              {recentActivity.length === 0 ? (
-                <div style={{ padding: 40, textAlign: "center", color: t.txtDim }}>No activity yet</div>
-              ) : (
-                recentActivity.map((sub, i) => (
-                  <div key={sub.id} style={{ padding: "12px 18px", borderBottom: i < recentActivity.length - 1 ? `1px solid ${t.border}` : "none", display: "flex", alignItems: "center", gap: 12 }}>
-                    <span style={{ fontSize: 16 }}>{sub.passed ? "✅" : "❌"}</span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, color: t.txt, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                        {sub.profiles?.full_name || sub.profiles?.email || "Student"}
-                      </div>
-                      <div style={{ fontSize: 12, color: t.txtDim }}>{sub.tasks?.title || "Task"}</div>
-                    </div>
-                    <span style={{ fontSize: 12, color: t.txtDim, whiteSpace: "nowrap" }}>
-                      {timeAgo(sub.created_at)}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
+    <>
+      <PageHeader title="Analytics" description="How students are moving through courses, and what the platform has earned." />
+      {data ? <Report {...data} /> : <ReportSkeleton />}
+    </>
   );
 }
 
-function StatCard({ icon, value, label, color, t }) {
+function ReportSkeleton() {
   return (
-    <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, padding: 20 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-        <span style={{ fontSize: 20 }}>{icon}</span>
+    <>
+      <div className="an-kpis">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="an-kpi">
+            <Skeleton width={70} height={26} />
+            <Skeleton width={90} height={12} style={{ marginTop: 10 }} />
+          </div>
+        ))}
       </div>
-      <div style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 28, fontWeight: 800, color, lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: 12, color: t.txtDim, marginTop: 4 }}>{label}</div>
-    </div>
+      <div className="adm-table-wrap" style={{ padding: 16 }}>
+        <Skeleton height={160} />
+      </div>
+    </>
   );
 }
 
-function timeAgo(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days}d ago`;
+function Report({ students, teachers, enrollments, submissions, passed, board, payments, courses }) {
+  const passRate = submissions ? Math.round((passed / submissions) * 100) : null;
+  const points = board.reduce((s, r) => s + Number(r.total_points || 0), 0);
+  const revenue = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  const fmt = (n) => (n === null ? "–" : n.toLocaleString());
+
+  const kpis = [
+    { value: fmt(students), label: "Active students" },
+    { value: fmt(teachers), label: "Teachers" },
+    { value: fmt(enrollments), label: "Course enrollments" },
+    { value: fmt(submissions), label: "Submissions", sub: passRate === null ? null : `${passRate}% passed` },
+    { value: points.toLocaleString(), label: "Points earned" },
+    { value: taka(revenue), label: "Revenue", sub: `${payments.length} payment${payments.length === 1 ? "" : "s"}` },
+  ];
+
+  return (
+    <>
+      <div className="an-kpis">
+        {kpis.map((k) => (
+          <div key={k.label} className="an-kpi">
+            <div className="an-kpi-value">{k.value}</div>
+            <div className="an-kpi-label">{k.label}</div>
+            {k.sub && <div className="an-kpi-sub">{k.sub}</div>}
+          </div>
+        ))}
+      </div>
+
+      <CoursesPanel courses={courses} />
+
+      <div className="an-grid">
+        <RevenuePanel payments={payments} />
+        <TopStudents board={board} />
+      </div>
+    </>
+  );
+}
+
+function CoursesPanel({ courses }) {
+  const rows = courses
+    .map((c) => ({
+      ...c,
+      enrolled: c.course_enrollments?.[0]?.count || 0,
+      certs: c.certificates ? c.certificates[0]?.count || 0 : null,
+    }))
+    .sort((a, b) => b.enrolled - a.enrolled);
+  const max = Math.max(1, ...rows.map((r) => r.enrolled));
+  const hasCerts = rows.some((r) => r.certs !== null);
+
+  return (
+    <Panel title="Courses" bodyClassName="an-flush" className="an-section">
+      {rows.length === 0 ? (
+        <EmptyState title="No courses yet" />
+      ) : (
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>Course</th>
+              <th>Access</th>
+              <th className="an-col-bar">Students</th>
+              {hasCerts && <th className="adm-cell-right">Certificates</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td className="adm-cell-primary"><span className="adm-person-name">{r.title}</span></td>
+                <td data-label="Access">{r.is_free ? <Badge tone="success">Free</Badge> : <Badge tone="warn">Subscription</Badge>}</td>
+                <td data-label="Students" className="an-col-bar">
+                  <span className="an-bar-cell">
+                    <span className="an-bar" aria-hidden="true">
+                      <span className="an-bar-fill" style={{ width: `${(r.enrolled / max) * 100}%` }} />
+                    </span>
+                    <span className="an-num">{r.enrolled}</span>
+                  </span>
+                </td>
+                {hasCerts && (
+                  <td data-label="Certificates" className="adm-cell-right an-num">
+                    {r.certs ?? "–"}
+                    {r.certs !== null && r.enrolled > 0 && (
+                      <span className="adm-cell-muted"> ({Math.round((r.certs / r.enrolled) * 100)}%)</span>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Panel>
+  );
+}
+
+function RevenuePanel({ payments }) {
+  const now = new Date();
+  const months = Array.from({ length: MONTHS }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (MONTHS - 1 - i), 1);
+    return { key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleString(undefined, { month: "short" }), total: 0 };
+  });
+  const byKey = Object.fromEntries(months.map((m) => [m.key, m]));
+  for (const p of payments) {
+    const d = new Date(p.paid_at || p.created_at);
+    const m = byKey[`${d.getFullYear()}-${d.getMonth()}`];
+    if (m) m.total += Number(p.amount) || 0;
+  }
+  const max = Math.max(0, ...months.map((m) => m.total));
+  const sum = months.reduce((s, m) => s + m.total, 0);
+
+  return (
+    <Panel title={`Revenue, last ${MONTHS} months`} className="an-section">
+      {max === 0 ? (
+        <div className="an-quiet">No completed payments in the last {MONTHS} months.</div>
+      ) : (
+        <>
+          <div className="an-total">{taka(sum)}</div>
+          <div className="an-months" role="img" aria-label={months.map((m) => `${m.label}: ${taka(m.total)}`).join(", ")}>
+            {months.map((m) => (
+              <div key={m.key} className="an-month" title={`${m.label}: ${taka(m.total)}`}>
+                <div className="an-month-track">
+                  <div className="an-month-fill" style={{ height: `${(m.total / max) * 100}%` }} />
+                </div>
+                <div className="an-month-label">{m.label}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="adm-help">Completed payments only. Until a real payment gateway is connected, these include demo checkouts.</p>
+    </Panel>
+  );
+}
+
+function TopStudents({ board }) {
+  const top = board.filter((r) => Number(r.total_points) > 0).slice(0, 5);
+  return (
+    <Panel title="Top students" className="an-section" bodyClassName="an-flush">
+      {top.length === 0 ? (
+        <div className="an-quiet" style={{ padding: 18 }}>No points earned yet.</div>
+      ) : (
+        <ol className="an-top">
+          {top.map((r, i) => (
+            <li key={r.user_id} className="an-top-row">
+              <span className="an-rank">{i + 1}</span>
+              <span className="an-top-name">{r.display_name}</span>
+              <span className="an-top-meta">{Number(r.tasks_passed)} tasks</span>
+              <span className="an-num an-top-points">{Number(r.total_points).toLocaleString()} pts</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Panel>
+  );
 }

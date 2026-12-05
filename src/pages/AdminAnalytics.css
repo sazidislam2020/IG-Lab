@@ -1,0 +1,247 @@
+/* Analytics page. Builds on admin.css (adm-*) tokens and components. */
+
+.an-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--adm-radius);
+  background: var(--surface);
+}
+
+.an-kpi {
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.an-kpi + .an-kpi {
+  border-left: 1px solid var(--border);
+}
+
+.an-kpi-value {
+  font-family: var(--adm-font-display);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-kpi-label {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--txt-sec);
+}
+
+.an-kpi-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+.an-section {
+  margin-bottom: 20px;
+}
+
+.an-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.an-grid .an-section {
+  margin-bottom: 0;
+}
+
+.an-flush {
+  padding: 0;
+}
+
+.an-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.an-quiet {
+  color: var(--txt-dim);
+  font-size: 14px;
+}
+
+/* Course enrollment bars */
+
+.an-col-bar {
+  width: 38%;
+}
+
+.an-bar-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.an-bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.an-bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.an-bar-cell .an-num {
+  min-width: 28px;
+  text-align: right;
+}
+
+/* Revenue by month */
+
+.an-total {
+  font-family: var(--adm-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.an-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  height: 150px;
+}
+
+.an-month {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.an-month-track {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 6px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.an-month-fill {
+  width: 100%;
+  background: var(--success);
+  border-radius: 6px 6px 0 0;
+}
+
+.an-month-label {
+  text-align: center;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+/* Top students */
+
+.an-top {
+  list-style: none;
+}
+
+.an-top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px;
+}
+
+.an-top-row + .an-top-row {
+  border-top: 1px solid var(--border);
+}
+
+.an-rank {
+  width: 22px;
+  font-family: var(--adm-font-display);
+  font-weight: 700;
+  color: var(--txt-dim);
+}
+
+.an-top-row:first-child .an-rank {
+  color: var(--accent-link);
+}
+
+.an-top-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.an-top-meta {
+  font-size: 12px;
+  color: var(--txt-dim);
+  white-space: nowrap;
+}
+
+.an-top-points {
+  min-width: 70px;
+  text-align: right;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  .an-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .an-kpi:nth-child(3n + 1) {
+    border-left: 0;
+  }
+
+  .an-kpi:nth-child(n + 4) {
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 760px) {
+  .an-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .an-col-bar {
+    width: auto;
+  }
+
+  .an-bar-cell {
+    flex: 1;
+    max-width: 60%;
+  }
+}
+
+@media (max-width: 560px) {
+  .an-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .an-kpi:nth-child(n) {
+    border-left: 0;
+    border-top: 0;
+  }
+
+  .an-kpi:nth-child(2n) {
+    border-left: 1px solid var(--border);
+  }
+
+  .an-kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--border);
+  }
+
+  .an-kpi-value {
+    font-size: 22px;
+  }
+}

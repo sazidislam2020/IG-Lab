@@ -1,118 +1,185 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
-import Icon from '../components/Icon';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { PageHeader, Badge, Button, EmptyState, Skeleton, Segment, SearchInput } from "../components/admin/ui";
+import { timeAgo, fullDate, ROLE_LABELS } from "../components/admin/format";
 
-const makeStyles = (t) => ({
-  page: { minHeight: '100vh', background: t.bg, color: t.txt, fontFamily: "'Inter',sans-serif", padding: '20px 40px' },
-  header: { marginBottom: 40 },
-  backLink: { color: t.txtDim, textDecoration: 'none', fontSize: 14 },
-  title: { fontSize: 28, fontWeight: 800, color: t.txt, marginTop: 8, display: 'flex', alignItems: 'center', gap: 10 },
-  subtitle: { fontSize: 14, color: t.txtSec, marginTop: 4 },
-  table: { width: '100%', borderCollapse: 'collapse', background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, overflow: 'hidden' },
-  th: { textAlign: 'left', padding: '12px 16px', fontSize: 11, fontWeight: 600, letterSpacing: 1, color: t.txtDim, textTransform: 'uppercase', borderBottom: `1px solid ${t.border}` },
-  td: { padding: '14px 16px', fontSize: 14, borderBottom: `1px solid ${t.border}` },
-  badge: { fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 6 },
-  loading: { textAlign: 'center', padding: 60, color: t.txtDim },
-  empty: { textAlign: 'center', padding: 60, color: t.txtDim },
-});
+const PAGE = 50;
 
-const actionColors = {
-  approve_user: { bg: 'rgba(62,207,142,0.12)', color: '#3ECF8E', label: 'Approved' },
-  reject_user: { bg: 'rgba(248,113,113,0.12)', color: '#F87171', label: 'Rejected' },
-  revoke_user: { bg: 'rgba(255,178,56,0.12)', color: '#FFB238', label: 'Revoked' },
-  assign_role: { bg: 'rgba(167,139,250,0.12)', color: '#A78BFA', label: 'Role Changed' },
+const ACTIONS = {
+  approve_user: { label: "Approved", tone: "success", group: "access" },
+  reject_user: { label: "Declined", tone: "danger", group: "access" },
+  revoke_user: { label: "Access removed", tone: "warn", group: "access" },
+  assign_role: { label: "Role changed", tone: "violet", group: "roles" },
+  update_name: { label: "Name changed", tone: "info", group: "account" },
+  send_password_reset: { label: "Password reset sent", tone: "info", group: "account" },
 };
 
+const GROUPS = [
+  { value: "all", label: "Everything" },
+  { value: "access", label: "Access" },
+  { value: "roles", label: "Roles" },
+  { value: "account", label: "Account" },
+];
+
+const actionsIn = (group) => Object.keys(ACTIONS).filter((a) => ACTIONS[a].group === group);
+const nameOf = (p) => p?.full_name?.trim() || p?.email || "";
+const roleName = (r) => ROLE_LABELS[r] || r;
+
+function describe(log) {
+  const d = log.details || {};
+  switch (log.action) {
+    case "assign_role":
+      return d.from ? `${roleName(d.from)} to ${roleName(d.new_role)}` : `Now ${roleName(d.new_role)}`;
+    case "update_name":
+      return d.full_name ? `Now "${d.full_name}"` : "Name cleared";
+    case "send_password_reset":
+      return "Reset link emailed";
+    default:
+      return "";
+  }
+}
+
 export default function AuditLog() {
-  const { profile, signOut } = useAuth();
-  const { colors: t } = useTheme();
-  const S = makeStyles(t);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState("");
+  const [group, setGroup] = useState("all");
+  const [query, setQuery] = useState("");
+
+  const fetchPage = useCallback(
+    async (from) => {
+      let q = supabase
+        .from("audit_log")
+        // Two FKs point at profiles, so each embed needs its own alias.
+        .select(
+          "*, actor:profiles!audit_log_actor_id_fkey(email, full_name), target:profiles!audit_log_target_user_id_fkey(email, full_name)"
+        )
+        .order("created_at", { ascending: false })
+        .range(from, from + PAGE - 1);
+      if (group !== "all") q = q.in("action", actionsIn(group));
+      const { data, error: err } = await q;
+      if (err) {
+        setError(err.message);
+        return [];
+      }
+      setError("");
+      setMore((data || []).length === PAGE);
+      return data || [];
+    },
+    [group]
+  );
 
   useEffect(() => {
-    async function fetchLogs() {
-      const { data, error } = await supabase
-        .from('audit_log')
-        // Two FKs point at profiles — each embed needs its own alias, otherwise
-        // PostgREST returns "table name specified more than once" and the page
-        // silently renders as if the log were empty.
-        .select('*, actor:profiles!audit_log_actor_id_fkey(email, full_name), target:profiles!audit_log_target_user_id_fkey(email, full_name)')
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (error) console.error('Audit log load failed:', error.message);
-      setLogs(data || []);
+    let cancelled = false;
+    setLoading(true);
+    fetchPage(0).then((rows) => {
+      if (cancelled) return;
+      setLogs(rows);
       setLoading(false);
-    }
-    fetchLogs();
-  }, []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPage]);
 
-  function handleSignOut() { signOut(); window.location.href = '/login'; }
+  async function loadMore() {
+    setLoadingMore(true);
+    const rows = await fetchPage(logs.length);
+    setLogs((prev) => [...prev, ...rows]);
+    setLoadingMore(false);
+  }
 
-  if (loading) return <div style={S.page}><div style={S.loading}>Loading audit log...</div></div>;
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return logs;
+    return logs.filter((l) =>
+      [l.actor?.full_name, l.actor?.email, l.target?.full_name, l.target?.email, l.details?.target_email]
+        .filter(Boolean)
+        .some((s) => s.toLowerCase().includes(q))
+    );
+  }, [logs, query]);
 
   return (
-    <div className="admin-page" style={S.page}>
-      <div style={S.header}>
-        <h1 style={S.title}><Icon name="clock" size={26} /> Audit Log</h1>
-        <p style={S.subtitle}>All admin actions across the platform</p>
+    <>
+      <PageHeader title="Audit log" description="Who changed whose access, role or account details, newest first." />
+
+      <div className="adm-toolbar">
+        <Segment label="Show" value={group} onChange={setGroup} options={GROUPS} />
+        <SearchInput value={query} onChange={setQuery} placeholder="Search by person" label="Search by person" />
       </div>
 
-      {logs.length === 0 ? (
-        <div style={S.empty}>No audit log entries yet. Actions like approvals and role changes will appear here.</div>
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 14 }}>Could not load the log: {error}</div>}
+
+      {loading ? (
+        <div className="adm-table-wrap" style={{ padding: 16 }}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} height={30} style={{ marginBottom: i < 4 ? 12 : 0 }} />
+          ))}
+        </div>
+      ) : logs.length === 0 && !error ? (
+        <EmptyState title="Nothing recorded yet">
+          Approvals, role changes and account edits made from the admin pages appear here.
+        </EmptyState>
       ) : (
-        <table style={S.table}>
-          <thead>
-            <tr>
-              <th style={S.th}>Action</th>
-              <th style={S.th}>Actor</th>
-              <th style={S.th}>Target</th>
-              <th style={S.th}>Details</th>
-              <th style={S.th}>Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {logs.map(log => {
-              const style = actionColors[log.action] || { bg: t.card, color: t.txtDim, label: log.action };
-              return (
-                <tr key={log.id}>
-                  <td style={S.td}>
-                    <span style={{ ...S.badge, background: style.bg, color: style.color }}>{style.label}</span>
-                  </td>
-                  <td style={S.td}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: t.txt }}>{log.actor?.full_name || log.actor?.email || 'System'}</div>
-                  </td>
-                  <td style={S.td}>
-                    <div style={{ fontSize: 13, color: t.txtSec }}>
-                      {log.target?.full_name || log.target?.email || log.details?.target_email || '—'}
-                    </div>
-                  </td>
-                  <td style={S.td}>
-                    <div style={{ fontSize: 12, color: t.txtDim }}>
-                      {log.action === 'assign_role' ? `Role → ${log.details?.new_role}` : log.action}
-                    </div>
-                  </td>
-                  <td style={{ ...S.td, fontSize: 12, color: t.txtDim, whiteSpace: 'nowrap' }}>
-                    {new Date(log.created_at).toLocaleString()}
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>Action</th>
+                <th>Person</th>
+                <th>Change</th>
+                <th>By</th>
+                <th className="adm-cell-right">When</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((log) => {
+                const a = ACTIONS[log.action] || { label: log.action.replace(/_/g, " "), tone: "neutral" };
+                const target = nameOf(log.target) || log.details?.target_email || "Deleted account";
+                return (
+                  <tr key={log.id}>
+                    <td className="adm-cell-primary">
+                      <Badge tone={a.tone}>{a.label}</Badge>
+                    </td>
+                    <td data-label="Person">
+                      <div className="adm-person-text">
+                        <div className="adm-person-name">{target}</div>
+                        {log.target?.full_name && <div className="adm-person-sub">{log.target.email}</div>}
+                      </div>
+                    </td>
+                    <td data-label="Change" className="adm-cell-muted">{describe(log) || "—"}</td>
+                    <td data-label="By">{nameOf(log.actor) || "System"}</td>
+                    <td data-label="When" className="adm-cell-muted adm-cell-right" title={fullDate(log.created_at)}>
+                      {timeAgo(log.created_at)}
+                    </td>
+                  </tr>
+                );
+              })}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="adm-cell-muted" style={{ textAlign: "center", padding: 24 }}>
+                    {query ? `No entries for "${query}" in what's loaded.` : "No entries of this kind."}
                   </td>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+          {(more || logs.length > 0) && (
+            <div className="adm-table-foot">
+              <span>
+                {query ? `${shown.length} of ${logs.length} loaded entries` : `${logs.length} entries${more ? " loaded" : ""}`}
+              </span>
+              {more && (
+                <Button onClick={loadMore} disabled={loadingMore}>
+                  {loadingMore ? "Loading…" : "Load older"}
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       )}
-
-      <style>{`
-        @media (max-width: 768px) {
-          .admin-page { padding: 16px !important; }
-          .admin-page table { font-size: 12px !important; }
-          .admin-page th:nth-child(3),
-          .admin-page td:nth-child(3) { display: none !important; }
-        }
-      `}</style>
-    </div>
+    </>
   );
 }

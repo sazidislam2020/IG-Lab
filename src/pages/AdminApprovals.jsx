@@ -1,285 +1,265 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { supabase } from "../lib/supabase";
+import {
+  PageHeader,
+  Button,
+  Badge,
+  EmptyState,
+  Skeleton,
+  Segment,
+  Dialog,
+  useToast,
+} from "../components/admin/ui";
+import { timeAgo, fullDate, ROLE_LABELS, displayName, refreshAdminCounts } from "../components/admin/format";
+import "./AdminApprovals.css";
+
+const NOT_SAVED = "Nothing was saved. Your account may not have permission to change this.";
 
 export default function AdminApprovals() {
-  const { profile, signOut } = useAuth();
-  const { colors: t } = useTheme();
-  const styles = makeStyles(t);
-  const navigate = useNavigate();
-  const [users, setUsers] = useState([]);
+  const { profile } = useAuth();
+  const [people, setPeople] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("pending");
-  const [actionLoading, setActionLoading] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [tab, setTab] = useState("pending");
+  const [roles, setRoles] = useState({}); // id -> role chosen in the row
+  const [working, setWorking] = useState(null); // id, or "all"
+  const [dialog, setDialog] = useState(null);
+  const [toastNode, toast] = useToast();
 
-  useEffect(() => {
-    fetchUsers();
-  }, [filter]);
-
-  async function fetchUsers() {
-    setLoading(true);
-    let query = supabase
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
       .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (filter !== "all") {
-      query = query.eq("status", filter);
-    }
-
-    const { data, error } = await query;
-    if (error) {
-      console.error("Error fetching users:", error);
-    } else {
-      setUsers(data || []);
+      .select("id, email, full_name, role, status, created_at")
+      .in("status", ["pending", "rejected"])
+      .order("created_at", { ascending: true });
+    if (error) setLoadError(error.message);
+    else {
+      setLoadError("");
+      setPeople(data || []);
     }
     setLoading(false);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const pending = people.filter((p) => p.status === "pending");
+  const declined = people.filter((p) => p.status === "rejected").reverse();
+  const shown = tab === "pending" ? pending : declined;
+  const roleFor = (p) => roles[p.id] || p.role || "student";
+
+  async function log(action, targetId, details) {
+    await supabase.from("audit_log").insert({ actor_id: profile?.id || null, action, target_user_id: targetId, details });
   }
 
-  async function handleApprove(userId) {
-    setActionLoading(userId);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ status: "approved" })
-      .eq("id", userId);
-
-    if (error) {
-      console.error("Error approving user:", error);
-      alert("Failed to approve user: " + error.message);
-    } else {
-      // Log the action
-      await supabase.from("audit_log").insert({
-        actor_id: profile.id,
-        action: "approve_user",
-        target_user_id: userId,
-        details: { approved_at: new Date().toISOString() },
-      });
-      fetchUsers();
-    }
-    setActionLoading(null);
+  /** Approves or declines one person. Returns an error message or null. */
+  async function decide(p, status, role) {
+    const patch = { status };
+    const roleChanged = status === "approved" && role && role !== p.role;
+    if (roleChanged) patch.role = role;
+    const { data, error } = await supabase.from("profiles").update(patch).eq("id", p.id).select("id");
+    if (error) return error.message;
+    if (!data?.length) return NOT_SAVED;
+    await log(status === "approved" ? "approve_user" : "reject_user", p.id, { status });
+    if (roleChanged) await log("assign_role", p.id, { from: p.role, new_role: role });
+    return null;
   }
 
-  async function handleReject(userId) {
-    setActionLoading(userId);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ status: "rejected" })
-      .eq("id", userId);
-
-    if (error) {
-      console.error("Error rejecting user:", error);
-      alert("Failed to reject user: " + error.message);
-    } else {
-      await supabase.from("audit_log").insert({
-        actor_id: profile.id,
-        action: "reject_user",
-        target_user_id: userId,
-        details: { rejected_at: new Date().toISOString() },
-      });
-      fetchUsers();
-    }
-    setActionLoading(null);
+  async function approve(p) {
+    setWorking(p.id);
+    const err = await decide(p, "approved", roleFor(p));
+    setWorking(null);
+    if (err) return toast("Could not approve: " + err, "error");
+    toast(`${displayName(p)} can now sign in as ${ROLE_LABELS[roleFor(p)].toLowerCase()}`);
+    setPeople((prev) => prev.filter((x) => x.id !== p.id));
+    refreshAdminCounts();
   }
 
-  async function handleRoleChange(userId, newRole) {
-    setActionLoading(userId);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ role: newRole })
-      .eq("id", userId);
+  const confirmDecline = (p) =>
+    setDialog({
+      title: "Decline this sign-up?",
+      body: (
+        <p>
+          <strong>{displayName(p)}</strong> ({p.email}) won't be able to use Ignite Lab. You can restore them
+          later from the Declined tab.
+        </p>
+      ),
+      label: "Decline",
+      danger: true,
+      run: async () => {
+        const err = await decide(p, "rejected");
+        if (err) return err;
+        setPeople((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: "rejected" } : x)));
+        refreshAdminCounts();
+        toast(`${displayName(p)} declined`);
+        return null;
+      },
+    });
 
-    if (error) {
-      console.error("Error updating role:", error);
-      alert("Failed to update role: " + error.message);
-    } else {
-      await supabase.from("audit_log").insert({
-        actor_id: profile.id,
-        action: "assign_role",
-        target_user_id: userId,
-        details: { new_role: newRole },
-      });
-      fetchUsers();
-    }
-    setActionLoading(null);
+  const confirmApproveAll = () =>
+    setDialog({
+      title: `Approve all ${pending.length} sign-ups?`,
+      body: (
+        <>
+          <p>Each person gets the role shown in their row:</p>
+          <ul className="apr-confirm-list">
+            {pending.map((p) => (
+              <li key={p.id}>
+                {displayName(p)} <span className="adm-cell-muted">as {ROLE_LABELS[roleFor(p)]}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ),
+      label: "Approve all",
+      run: async () => {
+        setWorking("all");
+        const failed = [];
+        for (const p of pending) {
+          const err = await decide(p, "approved", roleFor(p));
+          if (err) failed.push(`${displayName(p)}: ${err}`);
+        }
+        setWorking(null);
+        await load();
+        refreshAdminCounts();
+        if (failed.length) return `Some sign-ups were not approved. ${failed.join(" ")}`;
+        toast("Everyone in the queue is approved");
+        return null;
+      },
+    });
+
+  async function restore(p) {
+    setWorking(p.id);
+    const err = await decide(p, "approved", p.role);
+    setWorking(null);
+    if (err) return toast("Could not restore: " + err, "error");
+    setPeople((prev) => prev.filter((x) => x.id !== p.id));
+    toast(`${displayName(p)} restored and can sign in again`);
   }
-
-  async function handleSignOut() {
-    await signOut();
-    navigate("/login");
-  }
-
-  const pendingCount = users.filter(
-    (u) => filter === "all" || true
-  ).length;
 
   return (
-    <div className="admin-page" style={styles.page}>
+    <>
+      <PageHeader
+        title="Approvals"
+        description="New sign-ups wait here until you let them in. Approved people are managed under Users."
+        actions={<Button to="/admin/users">All users</Button>}
+      />
 
-      <main style={styles.main}>
-        <div style={styles.header}>
-          <h1 style={styles.title}>User Approvals</h1>
-          <p style={styles.subtitle}>Review and manage new account registrations</p>
-        </div>
+      <div className="adm-toolbar apr-toolbar">
+        <Segment
+          label="Show"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "pending", label: "Waiting", count: pending.length },
+            { value: "rejected", label: "Declined", count: declined.length },
+          ]}
+        />
+        {tab === "pending" && pending.length > 1 && (
+          <Button onClick={confirmApproveAll} disabled={working === "all"}>
+            Approve all
+          </Button>
+        )}
+      </div>
 
-        <div style={styles.filters}>
-          {["pending", "approved", "rejected", "all"].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              style={{
-                ...styles.filterBtn,
-                ...(filter === f ? styles.filterBtnActive : {}),
-              }}
-            >
-              {f.charAt(0).toUpperCase() + f.slice(1)}
-            </button>
+      {loadError ? (
+        <div className="adm-notice adm-notice-danger">Could not load sign-ups: {loadError}</div>
+      ) : loading ? (
+        <div className="apr-list">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="apr-row"><Skeleton height={40} /></div>
           ))}
         </div>
-
-        {loading ? (
-          <div style={styles.loading}>Loading users...</div>
-        ) : users.length === 0 ? (
-          <div style={styles.empty}>
-            <p>No {filter !== "all" ? filter : ""} users found.</p>
-          </div>
+      ) : shown.length === 0 ? (
+        tab === "pending" ? (
+          <EmptyState title="No one is waiting">New sign-ups appear here for review.</EmptyState>
         ) : (
-          <div style={styles.tableWrap}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>Email</th>
-                  <th style={styles.th}>Name</th>
-                  <th style={styles.th}>Role</th>
-                  <th style={styles.th}>Status</th>
-                  <th style={styles.th}>Joined</th>
-                  <th style={styles.th}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((user) => (
-                  <tr key={user.id} style={styles.tr}>
-                    <td style={styles.td}>{user.email}</td>
-                    <td style={styles.td}>{user.full_name || (user.email ? user.email.split("@")[0] : "—")}</td>
-                    <td style={styles.td}>
-                      <select
-                        value={user.role}
-                        onChange={(e) =>
-                          handleRoleChange(user.id, e.target.value)
-                        }
-                        disabled={actionLoading === user.id}
-                        style={styles.select}
-                      >
-                        <option value="student">Student</option>
-                        <option value="teacher">Teacher</option>
-                        <option value="admin">Admin</option>
-                        <option value="super_admin">Super Admin</option>
-                      </select>
-                    </td>
-                    <td style={styles.td}>
-                      <span style={styles.statusBadge(user.status)}>
-                        {user.status}
-                      </span>
-                    </td>
-                    <td style={styles.td}>
-                      {new Date(user.created_at).toLocaleDateString()}
-                    </td>
-                    <td style={styles.td}>
-                      {user.status === "pending" && (
-                        <div style={styles.actions}>
-                          <button
-                            onClick={() => handleApprove(user.id)}
-                            disabled={actionLoading === user.id}
-                            style={styles.approveBtn}
-                          >
-                            {actionLoading === user.id ? "..." : "Approve"}
-                          </button>
-                          <button
-                            onClick={() => handleReject(user.id)}
-                            disabled={actionLoading === user.id}
-                            style={styles.rejectBtn}
-                          >
-                            Reject
-                          </button>
-                        </div>
-                      )}
-                      {user.status === "approved" && (
-                        <button
-                          onClick={() => handleReject(user.id)}
-                          disabled={actionLoading === user.id}
-                          style={styles.rejectBtn}
-                        >
-                          Revoke
-                        </button>
-                      )}
-                      {user.status === "rejected" && (
-                        <button
-                          onClick={() => handleApprove(user.id)}
-                          disabled={actionLoading === user.id}
-                          style={styles.approveBtn}
-                        >
-                          Re-approve
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+          <EmptyState title="No declined sign-ups">People you decline are listed here so you can restore them.</EmptyState>
+        )
+      ) : (
+        <ul className="apr-list">
+          {shown.map((p) => (
+            <li key={p.id} className="apr-row">
+              <div className="adm-person apr-who">
+                <span className="adm-avatar" aria-hidden="true">{displayName(p).charAt(0).toUpperCase()}</span>
+                <div className="adm-person-text">
+                  <div className="adm-person-name">{displayName(p)}</div>
+                  <div className="adm-person-sub">{p.email}</div>
+                </div>
+              </div>
 
-        <div style={styles.backLink}>
-        </div>
-      </main>
+              <div className="apr-when" title={fullDate(p.created_at)}>
+                Signed up {timeAgo(p.created_at)}
+              </div>
 
-      <style>{`
-        @media (max-width: 768px) {
-          .admin-page nav { padding: 12px 16px !important; }
-          .admin-page main { padding: 20px 16px !important; }
-          .admin-page table { font-size: 12px !important; }
-          .admin-page th:nth-child(4),
-          .admin-page td:nth-child(4) { display: none !important; }
-        }
-      `}</style>
-    </div>
+              {tab === "pending" ? (
+                <div className="apr-actions">
+                  <label className="apr-role">
+                    <span className="apr-role-label">Join as</span>
+                    <select
+                      className="adm-select"
+                      value={roleFor(p)}
+                      onChange={(e) => setRoles({ ...roles, [p.id]: e.target.value })}
+                      disabled={working === p.id || working === "all"}
+                      aria-label={`Role for ${displayName(p)}`}
+                    >
+                      <option value="student">Student</option>
+                      <option value="teacher">Teacher</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </label>
+                  <Button variant="ghost" className="apr-decline" onClick={() => confirmDecline(p)} disabled={working === p.id || working === "all"}>
+                    Decline
+                  </Button>
+                  <Button variant="primary" onClick={() => approve(p)} disabled={working === p.id || working === "all"}>
+                    {working === p.id ? "Approving…" : "Approve"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="apr-actions">
+                  <Badge tone="neutral">{ROLE_LABELS[p.role] || p.role}</Badge>
+                  <Button onClick={() => restore(p)} disabled={working === p.id}>
+                    {working === p.id ? "Restoring…" : "Restore access"}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {dialog && <ConfirmDialog {...dialog} onClose={() => setDialog(null)} />}
+      {toastNode}
+    </>
   );
 }
 
-const makeStyles = (t) => ({
-  page: { minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "Inter, system-ui, sans-serif", transition: "background 0.3s, color 0.3s" },
-  nav: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 32px", borderBottom: `1px solid ${t.border}`, background: t.bg === "#FAFAFA" ? "rgba(255,255,255,0.92)" : "rgba(10,14,22,0.92)", backdropFilter: "blur(6px)", position: "sticky", top: 0, zIndex: 100 },
-  brand: { display: "flex", alignItems: "center", gap: 8, fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 16, color: t.txt },
-  spark: { width: 9, height: 9, background: "#FF6B2B", borderRadius: 2, transform: "rotate(45deg)", boxShadow: "0 0 10px #FF6B2B" },
-  adminBadge: { fontFamily: "'JetBrains Mono', monospace", fontSize: 10, color: "#FF6B2B", border: "1px solid rgba(255,107,43,0.4)", background: "rgba(255,107,43,0.14)", padding: "3px 8px", borderRadius: 100, marginLeft: 8 },
-  navRight: { display: "flex", alignItems: "center", gap: 16 },
-  userName: { fontSize: 14, color: t.txtSec },
-  signOutBtn: { background: "transparent", border: `1px solid ${t.border}`, color: t.txt, padding: "8px 16px", borderRadius: 6, fontSize: 13, cursor: "pointer" },
-  main: { maxWidth: 1180, margin: "0 auto", padding: "40px 32px" },
-  header: { marginBottom: 32 },
-  title: { fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, marginBottom: 6, color: t.txt },
-  subtitle: { color: t.txtSec, fontSize: 15 },
-  filters: { display: "flex", gap: 8, marginBottom: 24 },
-  filterBtn: { padding: "8px 18px", borderRadius: 6, border: `1px solid ${t.border}`, background: "transparent", color: t.txtSec, fontSize: 13, cursor: "pointer", fontWeight: 500 },
-  filterBtnActive: { background: "#FF6B2B", color: "#fff", border: "1px solid #FF6B2B" },
-  loading: { textAlign: "center", color: t.txtSec, padding: 40 },
-  empty: { textAlign: "center", color: t.txtSec, padding: 60, background: t.card, borderRadius: 12, border: `1px solid ${t.border}` },
-  tableWrap: { overflowX: "auto", borderRadius: 12, border: `1px solid ${t.border}` },
-  table: { width: "100%", borderCollapse: "collapse", background: t.card },
-  th: { textAlign: "left", padding: "14px 16px", fontSize: 12, fontWeight: 600, color: t.txtDim, textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: `1px solid ${t.border}`, fontFamily: "'JetBrains Mono', monospace" },
-  tr: { borderBottom: `1px solid ${t.border}` },
-  td: { padding: "14px 16px", fontSize: 14, color: t.txt },
-  select: { background: t.bg === "#FAFAFA" ? "#F4F4F5" : "#0F1420", border: `1px solid ${t.border}`, borderRadius: 6, padding: "6px 10px", fontSize: 13, color: t.txt, cursor: "pointer" },
-  statusBadge: (status) => ({
-    fontFamily: "'JetBrains Mono', monospace", fontSize: 11, padding: "4px 10px", borderRadius: 100, display: "inline-block",
-    ...(status === "pending" ? { color: "#FFB238", border: "1px solid rgba(255,178,56,0.4)", background: "rgba(255,178,56,0.1)" } :
-       status === "approved" ? { color: "#3ECF8E", border: "1px solid rgba(62,207,142,0.4)", background: "rgba(62,207,142,0.1)" } :
-       { color: "#F87171", border: "1px solid rgba(248,113,113,0.4)", background: "rgba(248,113,113,0.1)" })
-  }),
-  actions: { display: "flex", gap: 8 },
-  approveBtn: { padding: "6px 14px", borderRadius: 6, border: "none", background: "#3ECF8E", color: t.bg, fontSize: 13, fontWeight: 600, cursor: "pointer" },
-  rejectBtn: { padding: "6px 14px", borderRadius: 6, border: "1px solid rgba(248,113,113,0.4)", background: "transparent", color: "#F87171", fontSize: 13, cursor: "pointer" },
-  backLink: { marginTop: 32 },
-  link: { color: "#FF6B2B", textDecoration: "none", fontSize: 14 },
-});
+function ConfirmDialog({ title, body, label, danger = false, run, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const go = async () => {
+    setBusy(true);
+    setError("");
+    const err = await run();
+    setBusy(false);
+    if (err) setError(err);
+    else onClose();
+  };
+  return (
+    <Dialog
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={go} disabled={busy}>
+            {busy ? "Working…" : label}
+          </Button>
+        </>
+      }
+    >
+      {body}
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 14 }}>{error}</div>}
+    </Dialog>
+  );
+}

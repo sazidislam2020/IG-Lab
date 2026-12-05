@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { refreshAdminCounts } from "../components/admin/format";
 import { useAuth } from "../contexts/AuthContext";
 import {
   PageHeader,
@@ -301,6 +302,7 @@ function ManageUserDialog({ user, isSelf, actorId, onClose, onChanged, onError }
       const { error } = await supabase.from("profiles").update({ status }).eq("id", user.id);
       if (error) return onError(`Access not changed: ${error.message}`);
       await logAction(action, { status });
+      refreshAdminCounts();
       setConfirmRevoke(false);
       await onChanged(message);
     });
