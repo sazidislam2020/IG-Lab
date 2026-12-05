@@ -1,7 +1,12 @@
 # Ignite Lab subscriptions: business design (proposal, 2026-12-05)
 
-Status: **proposal, waiting for the owner's decisions** (section 9). Nothing is built yet and nothing in the
-database has changed. All prices below are suggestions in BDT, because the app already charges in BDT.
+Status: **agreed 2026-12-05.** Decisions (section 9): BDT **and USD**; the prices below; keep **manual payments**
+(bKash/Nagad for BDT, a method the admin fills in for USD); **7-day All Access trial**; the Learning Engine **Library
+stays free** to read, labs locked; **school licences built now**. Database: `supabase/migrations/0028_subscriptions.sql`.
+
+USD prices (monthly / yearly): Courses $4/$40, Code Lab $2/$20, Data Lab $3/$30, Robot Lab $3/$30, Live classes
+$2/$20, Starter $5/$50, Pro $7/$70, All Access $9/$90, School $48 per seat a year. Custom packages use per-feature USD
+prices with the same discounts.
 
 ## 1. What there is to sell
 
