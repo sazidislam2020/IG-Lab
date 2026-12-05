@@ -1,0 +1,274 @@
+/* Admin overview page. Builds on admin.css tokens. */
+
+.ov-error {
+  margin-bottom: 20px;
+}
+
+.ov-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.ov-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.ov-chart-panel {
+  grid-column: 1 / -1;
+}
+
+/* ── Needs attention: the page's lead element ─────────── */
+
+.ov-queue-body {
+  padding: 6px 0;
+}
+
+.ov-queue-clear {
+  padding: 12px 18px 4px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.ov-queue-list {
+  list-style: none;
+}
+
+.ov-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+}
+
+.ov-queue-item + .ov-queue-item {
+  border-top: 1px solid var(--border);
+}
+
+.ov-queue-num {
+  flex-shrink: 0;
+  min-width: 44px;
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--txt-dim);
+}
+
+.ov-queue-item-active .ov-queue-num {
+  color: var(--accent-link);
+}
+
+.ov-queue-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ov-queue-label {
+  font-weight: 500;
+  color: var(--txt-sec);
+}
+
+.ov-queue-item-active .ov-queue-label {
+  color: var(--txt);
+  font-weight: 600;
+}
+
+.ov-queue-hint {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+/* ── Platform pulse ──────────────────────────────────── */
+
+.ov-pulse-body {
+  padding: 4px 18px;
+}
+
+.ov-pulse-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+}
+
+.ov-pulse-row + .ov-pulse-row {
+  border-top: 1px solid var(--border);
+}
+
+.ov-pulse-row dt {
+  color: var(--txt-sec);
+}
+
+.ov-pulse-row dd {
+  font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Activity chart ──────────────────────────────────── */
+
+.ov-legend {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  color: var(--txt-sec);
+  font-size: 13px;
+}
+
+.ov-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ov-legend-item strong {
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.ov-swatch-a,
+.ov-bar-a {
+  background: var(--accent);
+}
+
+.ov-swatch-b,
+.ov-bar-b {
+  background: var(--info);
+}
+
+.ov-chart {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 170px;
+  padding-top: 6px;
+}
+
+.ov-day {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ov-day-bars {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ov-bar {
+  width: min(10px, 35%);
+  min-height: 0;
+  border-radius: 2px 2px 0 0;
+}
+
+.ov-tick {
+  height: 22px;
+  padding-top: 6px;
+  font-size: 11px;
+  color: var(--txt-dim);
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.ov-chart-empty {
+  padding: 18px 0 6px;
+  color: var(--txt-dim);
+  font-size: 13px;
+}
+
+/* ── Recent lists ────────────────────────────────────── */
+
+.ov-list-body {
+  padding: 0;
+}
+
+.ov-list {
+  list-style: none;
+}
+
+.ov-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px;
+}
+
+.ov-row + .ov-row {
+  border-top: 1px solid var(--border);
+}
+
+.ov-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ov-row-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-row-sub {
+  font-size: 12px;
+  color: var(--txt-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-row-time {
+  flex-shrink: 0;
+  width: 70px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+/* ── Responsive ──────────────────────────────────────── */
+
+@media (max-width: 1100px) {
+  .ov-top,
+  .ov-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .ov-queue-item {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 8px 14px;
+    align-items: center;
+  }
+
+  .ov-queue-item .adm-btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .ov-row-time {
+    display: none;
+  }
+}

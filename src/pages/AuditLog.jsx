@@ -57,7 +57,6 @@ export default function AuditLog() {
   return (
     <div className="admin-page" style={S.page}>
       <div style={S.header}>
-        <Link to="/dashboard" style={S.backLink}>← Dashboard</Link>
         <h1 style={S.title}><Icon name="clock" size={26} /> Audit Log</h1>
         <p style={S.subtitle}>All admin actions across the platform</p>
       </div>

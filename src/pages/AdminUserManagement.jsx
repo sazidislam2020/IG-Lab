@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { PageHeader } from "../components/admin/ui";
 import { useTheme } from "../contexts/ThemeContext";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -129,15 +129,9 @@ export default function AdminUserManagement() {
 
   return (
     <div style={{ minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "'Inter',sans-serif" }}>
-      {/* Nav */}
-      <nav style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 32px", borderBottom: `1px solid ${t.border}`, background: t.bg === "#FAFAFA" ? "rgba(255,255,255,0.92)" : "rgba(10,14,22,0.92)", backdropFilter: "blur(6px)", position: "sticky", top: 0, zIndex: 100 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <Link to="/dashboard" style={{ color: t.txtSec, textDecoration: "none", fontSize: 13 }}>← Dashboard</Link>
-          <h1 style={{ fontFamily: "'Space Grotesk',sans-serif", fontSize: 18, fontWeight: 700 }}>👥 User Management</h1>
-        </div>
-      </nav>
+      <PageHeader title="Users" description="Every account on the platform: change roles or remove accounts." />
 
-      <main style={{ maxWidth: 1200, margin: "0 auto", padding: "40px 32px" }}>
+      <main>
         {/* Filters */}
         <div style={{ display: "flex", gap: 12, marginBottom: 24, flexWrap: "wrap", alignItems: "center" }}>
           <input

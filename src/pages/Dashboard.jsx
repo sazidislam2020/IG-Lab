@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import Icon from "../components/Icon";
 import { useTheme } from "../contexts/ThemeContext";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useSubscription } from "../hooks/useSubscription";
 import SearchModal from "../components/SearchModal";
@@ -188,6 +188,9 @@ export default function Dashboard() {
       </div>
     );
   }
+
+  // Admins and super admins work from the admin area (sidebar + overview).
+  if (isAdmin) return <Navigate to="/admin" replace />;
 
   if (loading) {
     return (

@@ -358,17 +358,6 @@ export default function AdminCourses() {
 
   return (
     <div className="admin-page" style={S.page}>
-      <nav style={S.nav}>
-        <Link to="/dashboard" style={{ ...S.brand, textDecoration: 'none', color: t.txt }}>
-          <span style={S.spark} /> IGNITE LAB
-        </Link>
-        <div style={S.navRight}>
-          <span style={{ fontSize: 13, color: '#FFB238', border: '1px solid rgba(255,178,56,0.3)', padding: '4px 10px', borderRadius: 100 }}>
-            {profile?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
-          </span>
-          <button onClick={handleSignOut} style={S.signOutBtn}>Sign out</button>
-        </div>
-      </nav>
 
       <main style={S.main}>
         <div style={S.header}>

@@ -33,6 +33,8 @@ import Learn from "./pages/Learn";
 import AdminAnalytics from "./pages/AdminAnalytics";
 import AdminUserManagement from "./pages/AdminUserManagement";
 import DesignTemplates from "./pages/admin/DesignTemplates";
+import AdminOverview from "./pages/admin/AdminOverview";
+import AdminLayout from "./components/admin/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BottomNav from "./components/BottomNav";
 
@@ -158,89 +160,47 @@ export default function App() {
             }
           />
 
-          {/* Admin routes */}
+          {/* Admin area — every page shares AdminLayout (sidebar + top bar).
+              The layout route is guarded for admin; super-admin pages add
+              their own stricter guard inside. */}
           <Route
-            path="/admin"
             element={
               <ProtectedRoute requiredRole="admin">
-                <Dashboard />
+                <AdminLayout />
               </ProtectedRoute>
             }
-          />
-          <Route
-            path="/admin/courses"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <AdminCourses />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* User Management - Super Admin */}
-          <Route
-            path="/admin/users"
-            element={
-              <ProtectedRoute requiredRole="super_admin">
-                <AdminUserManagement />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Analytics - Admin & Super Admin */}
-          <Route
-            path="/admin/analytics"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <AdminAnalytics />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Site Settings - Admin & Super Admin */}
-          <Route
-            path="/admin/site-settings"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <SiteSettings />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Certificate & poster designer — admin */}
-          <Route
-            path="/admin/designs"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <DesignTemplates />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Super Admin routes */}
-          <Route
-            path="/super-admin"
-            element={
-              <ProtectedRoute requiredRole="super_admin">
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/approvals"
-            element={
-              <ProtectedRoute requiredRole="super_admin">
-                <AdminApprovals />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/audit-log"
-            element={
-              <ProtectedRoute requiredRole="super_admin">
-                <AuditLog />
-              </ProtectedRoute>
-            }
-          />
+          >
+            <Route path="/admin" element={<AdminOverview />} />
+            <Route path="/admin/courses" element={<AdminCourses />} />
+            <Route path="/admin/analytics" element={<AdminAnalytics />} />
+            <Route path="/admin/site-settings" element={<SiteSettings />} />
+            <Route path="/admin/designs" element={<DesignTemplates />} />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute requiredRole="super_admin">
+                  <AdminUserManagement />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/approvals"
+              element={
+                <ProtectedRoute requiredRole="super_admin">
+                  <AdminApprovals />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/audit-log"
+              element={
+                <ProtectedRoute requiredRole="super_admin">
+                  <AuditLog />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
+          <Route path="/super-admin" element={<Navigate to="/admin" replace />} />
 
           {/* Projects */}
           <Route

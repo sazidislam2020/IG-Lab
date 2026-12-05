@@ -154,9 +154,8 @@ export default function DesignTemplates() {
 
   return (
     <div style={{ minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "'Inter', sans-serif" }}>
-      <div style={{ borderBottom: `1px solid ${t.border}`, padding: "16px 32px", display: "flex", justifyContent: "space-between", alignItems: "center", position: "sticky", top: 0, zIndex: 10, background: t.bg }}>
+      <div style={{ borderBottom: `1px solid ${t.border}`, padding: "0 0 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <Link to="/dashboard" style={{ fontSize: 13, color: t.txtSec, textDecoration: "none" }}>← Dashboard</Link>
           <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700, margin: 0 }}>
             Certificate & Poster Designer
           </h1>

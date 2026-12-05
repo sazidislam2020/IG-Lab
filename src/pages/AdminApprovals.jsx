@@ -116,16 +116,6 @@ export default function AdminApprovals() {
 
   return (
     <div className="admin-page" style={styles.page}>
-      <nav style={styles.nav}>
-        <div style={styles.brand}>
-          <span style={styles.spark} /> IGNITE LAB
-          <span style={styles.adminBadge}>SUPER ADMIN</span>
-        </div>
-        <div style={styles.navRight}>
-          <span style={styles.userName}>{profile?.email}</span>
-          <button onClick={handleSignOut} style={styles.signOutBtn}>Sign out</button>
-        </div>
-      </nav>
 
       <main style={styles.main}>
         <div style={styles.header}>
@@ -241,7 +231,6 @@ export default function AdminApprovals() {
         )}
 
         <div style={styles.backLink}>
-          <Link to="/dashboard" style={styles.link}>← Back to Dashboard</Link>
         </div>
       </main>
 

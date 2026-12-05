@@ -13,6 +13,8 @@ export default function BottomNav() {
   // Don't show on landing, login, signup, password-reset pages
   const hideOn = ["/", "/login", "/signup", "/reset-password"];
   if (hideOn.includes(location.pathname)) return null;
+  // The admin area has its own navigation (sidebar / mobile drawer).
+  if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) return null;
 
   // Hide on PC (wider than 768px) — use CSS media query
   const isMobile = window.innerWidth <= 768;

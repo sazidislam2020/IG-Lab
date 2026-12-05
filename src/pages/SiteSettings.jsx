@@ -444,19 +444,11 @@ export default function SiteSettings() {
     <SettingsCtx.Provider value={C}>
       <div className="admin-page" style={{ minHeight: "100vh", background: C.bg, color: C.txt, fontFamily: C.fontBody }}>
         {/* Header */}
-        <div style={{ borderBottom: `1px solid ${C.border}`, padding: "16px 32px", display: "flex", justifyContent: "space-between", alignItems: "center", background: C.bg === "#FAFAFA" ? "rgba(255,255,255,0.92)" : "rgba(9,9,11,0.92)", backdropFilter: "blur(6px)", position: "sticky", top: 0, zIndex: 100 }}>
+        <div style={{ borderBottom: `1px solid ${C.border}`, padding: "12px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, background: C.bg, position: "sticky", top: 60, zIndex: 20 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Link to="/dashboard" style={{ fontFamily: C.fontBody, fontSize: 13, color: C.txtSec, textDecoration: "none" }}>{"\u2190"} Dashboard</Link>
             <h1 style={{ fontFamily: C.fontDisplay, fontSize: 18, fontWeight: 700 }}>Site Settings</h1>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button onClick={toggleTheme} style={{ width: 32, height: 32, borderRadius: 8, background: "transparent", border: `1px solid ${C.border}`, color: C.txtSec, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }} title={isDark ? "Light mode" : "Dark mode"}>
-              {isDark ? (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-              )}
-            </button>
             {canEdit && (
               <button onClick={handleSave} disabled={saving} style={{ fontFamily: C.fontBody, fontSize: 13, fontWeight: 600, color: "#fff", background: C.accent, padding: "8px 20px", borderRadius: 8, border: "none", cursor: "pointer", opacity: saving ? 0.5 : 1 }}>
                 {saving ? "Saving..." : "Save Changes"}

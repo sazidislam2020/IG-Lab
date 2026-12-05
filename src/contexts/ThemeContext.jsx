@@ -78,6 +78,17 @@ export function ThemeProvider({ children }) {
     document.documentElement.style.setProperty("--txt", t.txt);
     document.documentElement.style.setProperty("--txt-sec", t.txtSec);
     document.documentElement.style.setProperty("--txt-dim", t.txtDim);
+    document.documentElement.style.setProperty("--border-light", t.borderLight);
+    document.documentElement.style.setProperty("--accent", t.accent);
+    document.documentElement.style.setProperty("--accent-ink", t.accentInk);
+    document.documentElement.style.setProperty("--accent-link", t.accentLink);
+    document.documentElement.style.setProperty("--success", t.success);
+    document.documentElement.style.setProperty("--danger", t.danger);
+    document.documentElement.style.setProperty("--info", t.info);
+    document.documentElement.style.setProperty("--warn", t.warn);
+    document.documentElement.style.setProperty("--violet", t.violet);
+    document.documentElement.style.setProperty("--shadow", t.shadow);
+    document.documentElement.dataset.theme = theme;
   }, [theme]);
 
   function toggleTheme() {
