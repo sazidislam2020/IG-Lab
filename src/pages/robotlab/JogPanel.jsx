@@ -128,6 +128,10 @@ export default function JogPanel({ lab, snap }) {
         {snap.solutions.length === 0 ? (
           <p className="rl-help">Every arm shape that puts the tool exactly where it is now, drawn see-through.</p>
         ) : (
+          <>
+          {snap.solutions.length === 1 && (
+            <p className="rl-help">Only one arm shape reaches this pose inside the joint limits. Turn {spec.ikMode === "full" ? "J4" : "J2"} a little and try again.</p>
+          )}
           <ol className="rl-sols">
             {snap.solutions.map((s, i) => (
               <li key={i}>
@@ -136,6 +140,7 @@ export default function JogPanel({ lab, snap }) {
               </li>
             ))}
           </ol>
+          </>
         )}
       </div>
     </div>

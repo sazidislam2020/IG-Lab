@@ -182,6 +182,8 @@ function rng(seed) {
 }
 
 const angDist = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const sameShape = (a, b) => a.every((v, i) => Math.abs(wrapPi(v - b[i])) < 0.2);
 
 /**
  * Every distinct joint solution for one tool pose. A real 6-axis arm
@@ -197,7 +199,8 @@ export function ikAll(spec, target, current, { seeds = 40 } = {}) {
   const found = [];
   for (const seed of tries) {
     const sol = ikFrom(spec, target, seed);
-    if (sol.ok && !found.some((f) => angDist(f.q, sol.q) < 0.09)) found.push(sol);
+    // Same arm shape if every joint matches up to whole turns (J6 at 0 or 360).
+    if (sol.ok && !found.some((f) => sameShape(f.q, sol.q))) found.push(sol);
   }
   return found.sort((a, b) => angDist(a.q, current) - angDist(b.q, current));
 }

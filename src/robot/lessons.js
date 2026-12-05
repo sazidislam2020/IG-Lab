@@ -48,9 +48,9 @@ export const LESSONS = [
     title: "One position, several arm shapes",
     body: [
       "IK often has more than one answer. A 6-axis arm can reach the same tool pose with the elbow up or down, the shoulder facing front or back, and the wrist flipped: up to 8 solutions. Joint limits remove some.",
-      "The 5-axis arm has fewer choices, mostly elbow up or down.",
+      "The 5-axis arm has fewer choices, mostly elbow up or down. Turning a joint by a whole 360 deg gives the same shape, so it isn't counted.",
     ],
-    tryThis: "In Jog, press Show IK solutions. Each see-through arm puts the tool in exactly the same place.",
+    tryThis: "In Jog, turn J4 to about 40 deg (on the 5-axis arm, lean J2 forward instead), then press Show IK solutions. Each see-through arm puts the tool in exactly the same place.",
     goal: "Move the arm to one of the other solutions.",
     check: (lab) => lab.events.solutionUsed,
   },
