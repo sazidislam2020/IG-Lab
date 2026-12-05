@@ -32,6 +32,9 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `8d39eba` Rebuilt certificate & poster designer (canvas selection and undo fixed)
 - `1b97971` Update this list
 - `bcf6631` Rebuilt teacher pages: Overview, new Students page, Submission review (teachers now use the shared sidebar layout)
+- `aff1ba1` Update this list
+- the starter-code fix commit: `supabase/migrations/0024_fix_seed_newlines.sql` (**already applied to the live DB on 2026-12-05**; 7 tasks had literal `
+` in starter code, and the Calculator boss task in expected output too)
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
@@ -99,12 +102,13 @@ Revenue includes demo-payment rows until a real gateway replaces `activate_demo_
 ## Still open (not in this push)
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). The next change is a DB migration
-(`supabase/migrations/0024_*.sql`, run in the Supabase SQL editor or via `supabase db push`) for these:
+(`supabase/migrations/0025_*.sql`, run in the Supabase SQL editor or via `supabase db push`) for these:
 - students can pass tasks by forging `output` (answers are readable)
 - the 0019 policy "Staff can award points" lets any teacher award points to anyone
 - teachers can edit any course's tasks / `is_free`
 - paid modules gated only in the UI
 - `unlock_certificate` free + no `search_path`
 - signup name lost when email confirmation is on
+- a teacher's manual pass doesn't trigger course completion (needs an AFTER UPDATE trigger)
 
 Other open items: the payment page is demo-only, the `execute-code` edge function isn't deployed (runs fall back to public Judge0), `public/sw.js` caches everything forever, the simulation has no touch controls, and the landing footer links are `#`.
