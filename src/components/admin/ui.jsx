@@ -153,6 +153,10 @@ export function Field({ label, help, children, id }) {
 export function Dialog({ title, onClose, children, footer, width }) {
   const ref = useRef(null);
   const titleId = useId();
+  // Read through a ref so a new onClose each render doesn't re-run the
+  // open effect (which would yank focus back to the first field).
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -161,14 +165,14 @@ export function Dialog({ title, onClose, children, footer, width }) {
     );
     (first || ref.current)?.focus();
     const onKey = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       if (opener && typeof opener.focus === "function") opener.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="adm-dialog-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

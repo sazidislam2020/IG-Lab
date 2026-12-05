@@ -14,6 +14,7 @@ import CourseDetailPage from "./pages/CourseDetailPage";
 
 import TaskPage from "./pages/TaskPage";
 import TeacherDashboard from "./pages/TeacherDashboard";
+import TeacherStudents from "./pages/TeacherStudents";
 import SubmissionReview from "./pages/SubmissionReview";
 import Leaderboard from "./pages/Leaderboard";
 import StudentProfile from "./pages/StudentProfile";
@@ -134,31 +135,20 @@ export default function App() {
             }
           />
 
-          {/* Teacher routes */}
+          {/* Teacher area — same shell as admin (sidebar + top bar); the
+              layout shows teacher navigation to teachers, admin navigation
+              to admins. requiredRole="teacher" also admits admins. */}
           <Route
-            path="/teacher"
             element={
               <ProtectedRoute requiredRole="teacher">
-                <TeacherDashboard />
+                <AdminLayout />
               </ProtectedRoute>
             }
-          />
-          <Route
-            path="/teacher/students"
-            element={
-              <ProtectedRoute requiredRole="teacher">
-                <TeacherDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/teacher/review"
-            element={
-              <ProtectedRoute requiredRole="teacher">
-                <SubmissionReview />
-              </ProtectedRoute>
-            }
-          />
+          >
+            <Route path="/teacher" element={<TeacherDashboard />} />
+            <Route path="/teacher/students" element={<TeacherStudents />} />
+            <Route path="/teacher/review" element={<SubmissionReview />} />
+          </Route>
 
           {/* Admin area — every page shares AdminLayout (sidebar + top bar).
               The layout route is guarded for admin; super-admin pages add

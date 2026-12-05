@@ -15,6 +15,7 @@ export default function BottomNav() {
   if (hideOn.includes(location.pathname)) return null;
   // The admin area has its own navigation (sidebar / mobile drawer).
   if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) return null;
+  if (location.pathname === "/teacher" || location.pathname.startsWith("/teacher/")) return null;
 
   // Hide on PC (wider than 768px) — use CSS media query
   const isMobile = window.innerWidth <= 768;

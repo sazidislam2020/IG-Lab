@@ -1,266 +1,247 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { supabase } from "../lib/supabase";
+import { useAuth } from "../contexts/AuthContext";
+import { PageHeader, Panel, Button, Badge, EmptyState, Skeleton } from "../components/admin/ui";
+import { timeAgo, fullDate, displayName } from "../components/admin/format";
+import "./TeacherPages.css";
 
-const makeStyles = (t) => ({
-  page: { minHeight: '100vh', background: t.bg, color: t.txt, fontFamily: "'Inter',sans-serif" },
-  nav: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 32px', borderBottom: `1px solid ${t.border}`, background: t.surface, backdropFilter: 'blur(6px)', position: 'sticky', top: 0, zIndex: 100 },
-  brand: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 16 },
-  spark: { width: 9, height: 9, background: t.accent, borderRadius: 2, transform: 'rotate(45deg)', boxShadow: '0 0 10px #f97316' },
-  navRight: { display: 'flex', alignItems: 'center', gap: 16 },
-  signOutBtn: { background: 'transparent', border: `1px solid ${t.borderLight}`, color: t.txt, padding: '8px 16px', borderRadius: 6, fontSize: 13, cursor: 'pointer' },
-  main: { maxWidth: 1180, margin: '0 auto', padding: '40px 32px' },
-  header: { marginBottom: 32 },
-  title: { fontSize: 28, fontWeight: 800, color: t.txt },
-  subtitle: { fontSize: 14, color: t.txtDim, marginTop: 4 },
-  statsGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(200px,1fr))', gap: 16, marginBottom: 40 },
-  statCard: { background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, padding: 24 },
-  statValue: { fontSize: 32, fontWeight: 800, marginBottom: 4 },
-  statLabel: { fontSize: 13, color: t.txtDim },
-  section: { marginBottom: 40 },
-  sectionTitle: { fontSize: 18, fontWeight: 700, color: t.txt, marginBottom: 16 },
-  table: { width: '100%', borderCollapse: 'collapse' },
-  th: { textAlign: 'left', padding: '12px 16px', fontSize: 11, fontWeight: 600, letterSpacing: 1, color: t.txtDim, textTransform: 'uppercase', borderBottom: `1px solid ${t.border}` },
-  td: { padding: '14px 16px', fontSize: 14, borderBottom: `1px solid ${t.border}` },
-  badge: { fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 6 },
-  loading: { textAlign: 'center', padding: 60, color: t.txtDim },
-  empty: { textAlign: 'center', padding: 40, color: t.txtDim, fontSize: 14 },
-  viewAll: { color: t.accentLink, textDecoration: 'none', fontSize: 13, fontWeight: 600 },
-});
+const WEEK_MS = 7 * 24 * 3600 * 1000;
+const headCount = (q) => q.then(({ count }) => count || 0);
+
+async function loadOverview(me, isAdmin) {
+  const weekAgo = new Date(Date.now() - WEEK_MS).toISOString();
+  const soon = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+  const subSelect = "id, passed, graded_by, created_at, profiles!submissions_user_id_fkey(full_name, email), tasks!submissions_task_id_fkey(title)";
+
+  let classes = supabase
+    .from("live_classes")
+    .select("id, title, scheduled_at, duration_min, status")
+    .gte("scheduled_at", soon)
+    .neq("status", "ended")
+    .order("scheduled_at")
+    .limit(4);
+  if (!isAdmin) classes = classes.eq("host_id", me);
+
+  const courses = isAdmin
+    ? supabase.from("courses").select("id, title, course_enrollments(count)").order("created_at")
+        .then(({ data }) => data || [])
+    : supabase
+        .from("course_teachers")
+        .select("course_id, courses(id, title, course_enrollments(count))")
+        .eq("teacher_id", me)
+        .then(({ data }) => (data || []).map((r) => r.courses).filter(Boolean));
+
+  // RLS scopes every query below to the teacher's own students.
+  const [students, total, passed, waitingCount, week, waiting, latest, myCourses, upcoming] = await Promise.all([
+    headCount(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("status", "approved")),
+    headCount(supabase.from("submissions").select("id", { count: "exact", head: true })),
+    headCount(supabase.from("submissions").select("id", { count: "exact", head: true }).eq("passed", true)),
+    headCount(supabase.from("submissions").select("id", { count: "exact", head: true }).eq("passed", false).eq("graded_by", "auto")),
+    supabase.from("submissions").select("user_id, passed").gte("created_at", weekAgo).then(({ data }) => data || []),
+    supabase.from("submissions").select(subSelect).eq("passed", false).eq("graded_by", "auto")
+      .order("created_at", { ascending: false }).limit(5).then(({ data }) => data || []),
+    supabase.from("submissions").select(subSelect).order("created_at", { ascending: false }).limit(8)
+      .then(({ data }) => data || []),
+    courses,
+    classes.then(({ data }) => data || []),
+  ]);
+
+  return {
+    students,
+    total,
+    passRate: total ? Math.round((passed / total) * 100) : null,
+    waitingCount,
+    weekSubs: week.length,
+    weekActive: new Set(week.map((s) => s.user_id)).size,
+    waiting,
+    latest,
+    myCourses,
+    upcoming,
+  };
+}
 
 export default function TeacherDashboard() {
-  const { profile, signOut } = useAuth();
-  const { colors: t } = useTheme();
-  const S = makeStyles(t);
-  const [stats, setStats] = useState({ totalStudents: 0, activeToday: 0, totalSubmissions: 0, avgPoints: 0 });
-  const [recentStudents, setRecentStudents] = useState([]);
-  const [recentSubmissions, setRecentSubmissions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { profile, isAdmin } = useAuth();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    async function fetchData() {
-      // Fetch stats
-      const [studentsRes, subsRes] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact' }).eq('role', 'student').eq('status', 'approved'),
-        supabase.from('submissions').select('*'),
-      ]);
+    if (!profile?.id) return;
+    let cancelled = false;
+    loadOverview(profile.id, isAdmin)
+      .then((d) => !cancelled && setData(d))
+      .catch((e) => !cancelled && setError(e.message || String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id, isAdmin]);
 
-      const totalStudents = studentsRes.count || 0;
-      const totalSubmissions = subsRes.data?.length || 0;
-
-      // Fetch students with points
-      const { data: students } = await supabase
-        .from('profiles')
-        .select('id, email, full_name, created_at')
-        .eq('role', 'student')
-        .eq('status', 'approved')
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      // Get points for each student
-      const studentsWithPoints = await Promise.all(
-        (students || []).map(async (s) => {
-          const { data: points } = await supabase
-            .from('points_ledger')
-            .select('points')
-            .eq('user_id', s.id);
-          const totalPoints = (points || []).reduce((sum, p) => sum + p.points, 0);
-
-          const { count: subCount } = await supabase
-            .from('submissions')
-            .select('id', { count: 'exact' })
-            .eq('user_id', s.id);
-
-          const { count: passedCount } = await supabase
-            .from('submissions')
-            .select('id', { count: 'exact' })
-            .eq('user_id', s.id)
-            .eq('passed', true);
-
-          return { ...s, totalPoints, subCount: subCount || 0, passedCount: passedCount || 0 };
-        })
-      );
-
-      // Recent submissions
-      const { data: recentSubs } = await supabase
-        .from('submissions')
-        .select('*, profiles!submissions_user_id_fkey!inner(email, full_name), tasks!inner(title)')
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      const avgPoints = studentsWithPoints.length > 0
-        ? Math.round(studentsWithPoints.reduce((sum, s) => sum + s.totalPoints, 0) / studentsWithPoints.length)
-        : 0;
-
-      setStats({ totalStudents, activeToday: 0, totalSubmissions, avgPoints });
-      setRecentStudents(studentsWithPoints);
-      setRecentSubmissions(recentSubs || []);
-      setLoading(false);
-    }
-    fetchData();
-  }, []);
-
-  function handleSignOut() {
-    signOut();
-    window.location.href = '/login';
-  }
-
-  if (loading) return <div style={S.page}><div style={S.loading}>Loading teacher dashboard...</div></div>;
+  const first = profile?.full_name?.trim().split(" ")[0];
 
   return (
-    <div style={S.page}>
-      <nav style={S.nav}>
-        <Link to="/dashboard" style={{ ...S.brand, textDecoration: 'none', color: t.txt }}>
-          <span style={S.spark} /> IGNITE LAB
-        </Link>
-        <div style={S.navRight}>
-          <span style={{ fontSize: 13, color: t.info, border: `1px solid ${t.info}50`, padding: '4px 10px', borderRadius: 100 }}>Teacher</span>
-          <span style={{ fontSize: 14, color: t.txtDim }}>{profile?.email}</span>
-          <button onClick={handleSignOut} style={S.signOutBtn}>Sign out</button>
-        </div>
-      </nav>
+    <>
+      <PageHeader
+        title={first ? `Welcome back, ${first}` : "Overview"}
+        description={isAdmin ? "Teaching activity across every course." : "Your students' work and what needs you today."}
+        actions={
+          <Button variant="primary" to="/teacher/review">
+            Review submissions{data?.waitingCount ? ` (${data.waitingCount})` : ""}
+          </Button>
+        }
+      />
 
-      <main style={S.main}>
-        <div style={S.header}>
-          <h1 style={S.title}>Teacher Dashboard</h1>
-          <p style={S.subtitle}>Monitor student progress and track learning outcomes</p>
-        </div>
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 16 }}>Could not load your overview: {error}</div>}
 
-        {/* Stats */}
-        <div style={S.statsGrid}>
-          <div style={S.statCard}>
-            <div style={{ ...S.statValue, color: t.success }}>{stats.totalStudents}</div>
-            <div style={S.statLabel}>Total Students</div>
-          </div>
-          <div style={S.statCard}>
-            <div style={{ ...S.statValue, color: t.info }}>{stats.totalSubmissions}</div>
-            <div style={S.statLabel}>Total Submissions</div>
-          </div>
-          <div style={S.statCard}>
-            <div style={{ ...S.statValue, color: t.accentLink }}>{stats.avgPoints}</div>
-            <div style={S.statLabel}>Avg Points/Student</div>
-          </div>
-          <div style={S.statCard}>
-            <div style={{ ...S.statValue, color: t.violet }}>
-              {stats.totalStudents > 0 ? Math.round((recentSubmissions.filter(s => s.passed).length / Math.max(stats.totalSubmissions, 1)) * 100) : 0}%
+      {!data && !error ? (
+        <OverviewSkeleton />
+      ) : data ? (
+        <>
+          {!isAdmin && data.myCourses.length === 0 && (
+            <div className="adm-notice adm-notice-warn" style={{ marginBottom: 16 }}>
+              You aren't assigned to a course yet, so you won't see any students. An admin can add you from Courses, then Teachers.
             </div>
-            <div style={S.statLabel}>Pass Rate</div>
-          </div>
-        </div>
+          )}
 
-        {/* Students Table */}
-        <div style={S.section}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h2 style={S.sectionTitle}>Students</h2>
-            <Link to="/teacher/students" style={S.viewAll}>View all →</Link>
+          <div className="tv-kpis">
+            <Kpi value={data.students} label={isAdmin ? "Students" : "Your students"} />
+            <Kpi value={data.weekActive} label="Active this week" />
+            <Kpi value={data.weekSubs} label="Submissions this week" />
+            <Kpi value={data.passRate === null ? "–" : `${data.passRate}%`} label="Pass rate" sub={`of ${data.total} submissions`} />
           </div>
-          {recentStudents.length === 0 ? (
-            <div style={S.empty}>
-              {profile?.role === "teacher" ? (
-                <>
-                  <div style={{ fontSize: 13, lineHeight: 1.7 }}>
-                    No students in your courses yet.
-                    <br />
-                    <span style={{ color: t.txtDim }}>
-                      Students appear here after an admin assigns you to a course
-                      (Admin → Courses → Teachers) and they enroll or submit work.
-                    </span>
-                  </div>
-                </>
+
+          <div className="tv-grid">
+            <Panel
+              title="Waiting for your review"
+              action={data.waitingCount > 0 && <Link className="adm-link" to="/teacher/review">See all {data.waitingCount}</Link>}
+              bodyClassName="tv-flush"
+            >
+              {data.waiting.length === 0 ? (
+                <div className="tv-clear">Nothing to review. Failed submissions show up here so you can take a second look.</div>
               ) : (
-                "No approved students yet"
-              )}
-            </div>
-          ) : (
-            <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, overflow: 'hidden' }}>
-              <table style={S.table}>
-                <thead>
-                  <tr>
-                    <th style={S.th}>Student</th>
-                    <th style={S.th}>Points</th>
-                    <th style={S.th}>Submissions</th>
-                    <th style={S.th}>Passed</th>
-                    <th style={S.th}>Joined</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentStudents.map(s => (
-                    <tr key={s.id}>
-                      <td style={S.td}>
-                        <div style={{ fontWeight: 600, color: t.txt }}>{s.full_name || s.email?.split('@')[0] || 'Student'}</div>
-                        <div style={{ fontSize: 12, color: t.txtDim }}>{s.email}</div>
-                      </td>
-                      <td style={S.td}><span style={{ color: t.accentLink, fontWeight: 700 }}>{s.totalPoints}</span></td>
-                      <td style={S.td}>{s.subCount}</td>
-                      <td style={S.td}>
-                        <span style={{ ...S.badge, background: 'rgba(62,207,142,0.12)', color: t.success }}>{s.passedCount}</span>
-                      </td>
-                      <td style={{ ...S.td, fontSize: 12, color: t.txtDim }}>{new Date(s.created_at).toLocaleDateString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* Recent Submissions */}
-        <div style={S.section}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: t.txt }}>Recent Submissions</h2>
-            <Link to="/teacher/review" style={S.viewAll}>Review &amp; Grade →</Link>
-          </div>
-          {recentSubmissions.length === 0 ? (
-            <div style={S.empty}>
-              No submissions from your students yet — they'll show up here
-              as soon as someone submits a task.
-            </div>
-          ) : (
-            <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, overflow: 'hidden' }}>
-              <table style={S.table}>
-                <thead>
-                  <tr>
-                    <th style={S.th}>Student</th>
-                    <th style={S.th}>Task</th>
-                    <th style={S.th}>Status</th>
-                    <th style={S.th}>Points</th>
-                    <th style={S.th}>Time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentSubmissions.map(sub => (
-                    <tr key={sub.id}>
-                      <td style={S.td}>
-                        <div style={{ fontSize: 13 }}>{sub.profiles?.full_name || sub.profiles?.email}</div>
-                      </td>
-                      <td style={S.td}>
-                        <div style={{ fontSize: 13 }}>{sub.tasks?.title}</div>
-                      </td>
-                      <td style={S.td}>
-                        <span style={{
-                          ...S.badge,
-                          background: sub.passed ? 'rgba(62,207,142,0.12)' : 'rgba(248,113,113,0.12)',
-                          color: sub.passed ? t.success : t.danger,
-                        }}>
-                          {sub.passed ? 'Pass' : 'Fail'}
+                <ul className="tv-list">
+                  {data.waiting.map((s) => (
+                    <li key={s.id}>
+                      <Link to={`/teacher/review?open=${s.id}`} className="tv-list-row">
+                        <span className="tv-list-main">
+                          <span className="tv-list-title">{s.tasks?.title || "Task"}</span>
+                          <span className="tv-list-sub">{displayName(s.profiles)}</span>
                         </span>
+                        <span className="tv-list-meta" title={fullDate(s.created_at)}>{timeAgo(s.created_at)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <div className="tv-stack">
+              <Panel title={isAdmin ? "Courses" : "Your courses"} bodyClassName="tv-flush">
+                {data.myCourses.length === 0 ? (
+                  <div className="tv-clear tv-quiet">No courses yet.</div>
+                ) : (
+                  <ul className="tv-list">
+                    {data.myCourses.map((c) => (
+                      <li key={c.id} className="tv-list-row tv-static">
+                        <span className="tv-list-title">{c.title}</span>
+                        <span className="tv-list-meta">{c.course_enrollments?.[0]?.count || 0} students</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+
+              <Panel title="Upcoming live classes" action={<Link className="adm-link" to="/classes">All classes</Link>} bodyClassName="tv-flush">
+                {data.upcoming.length === 0 ? (
+                  <div className="tv-clear tv-quiet">
+                    No classes scheduled. <Link className="adm-link" to="/classes/create">Schedule one</Link>
+                  </div>
+                ) : (
+                  <ul className="tv-list">
+                    {data.upcoming.map((c) => (
+                      <li key={c.id}>
+                        <Link to={`/classes/${c.id}`} className="tv-list-row">
+                          <span className="tv-list-main">
+                            <span className="tv-list-title">{c.title}</span>
+                            <span className="tv-list-sub">
+                              {new Date(c.scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                              , {c.duration_min} min
+                            </span>
+                          </span>
+                          {c.status === "live" && <Badge tone="danger">Live now</Badge>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+            </div>
+          </div>
+
+          <Panel title="Latest submissions" action={<Link className="adm-link" to="/teacher/review?show=all">All submissions</Link>} bodyClassName="tv-flush" className="tv-section">
+            {data.latest.length === 0 ? (
+              <EmptyState title="No submissions yet">Your students' work appears here as soon as they submit a task.</EmptyState>
+            ) : (
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Task</th>
+                    <th>Result</th>
+                    <th className="adm-cell-right">When</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.latest.map((s) => (
+                    <tr key={s.id}>
+                      <td className="adm-cell-primary"><span className="adm-person-name">{displayName(s.profiles)}</span></td>
+                      <td data-label="Task">
+                        <Link className="tv-plain-link" to={`/teacher/review?show=all&open=${s.id}`}>{s.tasks?.title || "Task"}</Link>
                       </td>
-                      <td style={{ ...S.td, color: sub.passed ? t.accentLink : t.txtDim, fontWeight: 600 }}>
-                        {sub.passed ? `+${sub.points_awarded}` : '—'}
-                      </td>
-                      <td style={{ ...S.td, fontSize: 12, color: t.txtDim }}>
-                        {new Date(sub.created_at).toLocaleString()}
-                      </td>
+                      <td data-label="Result"><ResultBadge sub={s} /></td>
+                      <td data-label="When" className="adm-cell-muted adm-cell-right" title={fullDate(s.created_at)}>{timeAgo(s.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-          )}
-        </div>
-      </main>
+            )}
+          </Panel>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+export function ResultBadge({ sub }) {
+  if (sub.passed) return <Badge tone="success">{sub.graded_by === "manual" ? "Passed by teacher" : "Passed"}</Badge>;
+  if (sub.graded_by === "manual") return <Badge tone="danger">Not passed</Badge>;
+  return <Badge tone="warn">Failed, needs review</Badge>;
+}
+
+function Kpi({ value, label, sub }) {
+  return (
+    <div className="tv-kpi">
+      <div className="tv-kpi-value">{value}</div>
+      <div className="tv-kpi-label">{label}</div>
+      {sub && <div className="tv-kpi-sub">{sub}</div>}
     </div>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <>
+      <div className="tv-kpis">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="tv-kpi">
+            <Skeleton width={60} height={26} />
+            <Skeleton width={110} height={12} style={{ marginTop: 10 }} />
+          </div>
+        ))}
+      </div>
+      <div className="adm-table-wrap" style={{ padding: 16 }}>
+        <Skeleton height={140} />
+      </div>
+    </>
   );
 }

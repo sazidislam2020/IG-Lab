@@ -23,7 +23,7 @@ const NAV = [
     heading: "Teaching",
     items: [
       { to: "/admin/courses", label: "Courses", icon: "book" },
-      { to: "/teacher/review", label: "Submissions", icon: "inbox" },
+      { to: "/teacher/review", label: "Submissions", icon: "inbox", countKey: "review" },
       { to: "/classes", label: "Live classes", icon: "video" },
     ],
   },
@@ -44,22 +44,48 @@ const NAV = [
   },
 ];
 
-function pageTitle(pathname) {
-  for (const group of NAV) {
-    for (const item of group.items) {
-      if (item.end ? pathname === item.to : pathname.startsWith(item.to)) return item.label;
+// Teachers get the same shell with only the pages they can use.
+const TEACHER_NAV = [
+  {
+    items: [{ to: "/teacher", label: "Overview", icon: "grid", end: true }],
+  },
+  {
+    heading: "Teaching",
+    items: [
+      { to: "/teacher/students", label: "Students", icon: "users" },
+      { to: "/teacher/review", label: "Submissions", icon: "inbox", countKey: "review" },
+      { to: "/classes", label: "Live classes", icon: "video" },
+    ],
+  },
+  {
+    heading: "Learning",
+    items: [
+      { to: "/courses", label: "Course catalog", icon: "book" },
+      { to: "/learn", label: "Learning engine", icon: "bolt" },
+    ],
+  },
+];
+
+function pageTitle(pathname, nav) {
+  for (const list of [nav, NAV, TEACHER_NAV]) {
+    for (const group of list) {
+      for (const item of group.items) {
+        if (item.end ? pathname === item.to : pathname.startsWith(item.to)) return item.label;
+      }
     }
   }
-  return "Admin";
+  return "Overview";
 }
 
 export default function AdminLayout() {
-  const { user, profile, isSuperAdmin, signOut } = useAuth();
+  const { user, profile, isAdmin, isSuperAdmin, signOut } = useAuth();
+  const nav = isAdmin ? NAV : TEACHER_NAV;
+  const home = isAdmin ? "/admin" : "/teacher";
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [counts, setCounts] = useState({ pending: 0 });
+  const [counts, setCounts] = useState({ pending: 0, review: 0 });
 
   // Close the mobile drawer whenever the route changes.
   useEffect(() => {
@@ -76,18 +102,30 @@ export default function AdminLayout() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // Badge counts for the sidebar (super admins only: approvals).
+  // Sidebar badge counts: sign-ups waiting (super admins) and auto-failed
+  // submissions waiting for a teacher's look (RLS limits teachers to their
+  // own students).
   useEffect(() => {
-    if (!isSuperAdmin) return;
     let cancelled = false;
-    const load = () =>
+    const load = () => {
+      if (isSuperAdmin) {
+        supabase
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+          .then(({ count }) => {
+            if (!cancelled) setCounts((c) => ({ ...c, pending: count || 0 }));
+          });
+      }
       supabase
-        .from("profiles")
+        .from("submissions")
         .select("id", { count: "exact", head: true })
-        .eq("status", "pending")
+        .eq("passed", false)
+        .eq("graded_by", "auto")
         .then(({ count }) => {
-          if (!cancelled) setCounts((c) => ({ ...c, pending: count || 0 }));
+          if (!cancelled) setCounts((c) => ({ ...c, review: count || 0 }));
         });
+    };
     load();
     // Pages that approve or decline people fire this so the badge stays current.
     window.addEventListener("admin:counts-changed", load);
@@ -100,7 +138,7 @@ export default function AdminLayout() {
   const email = profile?.email || user?.email || "";
   const name = profile?.full_name?.trim() || email.split("@")[0] || "Admin";
   const initial = name.charAt(0).toUpperCase();
-  const roleLabel = isSuperAdmin ? "Super admin" : "Admin";
+  const roleLabel = isSuperAdmin ? "Super admin" : isAdmin ? "Admin" : "Teacher";
 
   async function handleSignOut() {
     await signOut();
@@ -109,15 +147,15 @@ export default function AdminLayout() {
 
   return (
     <div className={`adm-shell${open ? " adm-shell-open" : ""}`}>
-      <aside className="adm-sidebar" aria-label="Admin navigation">
-        <NavLink to="/admin" className="adm-brand">
+      <aside className="adm-sidebar" aria-label="Main navigation">
+        <NavLink to={home} className="adm-brand">
           <span className="adm-brand-mark" aria-hidden="true" />
           IGNITE LAB
           <span className="adm-brand-role">{roleLabel}</span>
         </NavLink>
 
         <nav className="adm-nav">
-          {NAV.map((group, i) => {
+          {nav.map((group, i) => {
             const items = group.items.filter((it) => !it.superOnly || isSuperAdmin);
             if (items.length === 0) return null;
             return (
@@ -182,7 +220,7 @@ export default function AdminLayout() {
           >
             <Icon name="menu" size={18} />
           </button>
-          <span className="adm-topbar-title">{pageTitle(location.pathname)}</span>
+          <span className="adm-topbar-title">{pageTitle(location.pathname, nav)}</span>
           <div className="adm-topbar-actions">
             <a href="/" target="_blank" rel="noopener noreferrer" className="adm-btn adm-btn-ghost">
               View site

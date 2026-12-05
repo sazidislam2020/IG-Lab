@@ -189,8 +189,9 @@ export default function Dashboard() {
     );
   }
 
-  // Admins and super admins work from the admin area (sidebar + overview).
+  // Staff work from their own area (sidebar + overview).
   if (isAdmin) return <Navigate to="/admin" replace />;
+  if (isTeacher) return <Navigate to="/teacher" replace />;
 
   if (loading) {
     return (
