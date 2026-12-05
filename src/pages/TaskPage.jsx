@@ -118,6 +118,59 @@ export default function TaskPage() {
     setIsRunning(false);
   }
 
+  // The pre-0027 path: run in the browser (JavaScript) or through
+  // executeCode, then insert the row directly. Only used while the
+  // submit-task function isn't deployed. Returns the row, or null after
+  // showing why nothing was saved.
+  async function legacySubmit() {
+    let outputText = '';
+    if (task?.language === 'javascript') {
+      try {
+        const logs = [];
+        const fakeConsole = {
+          log: (...args) => logs.push(args.map(a => String(a)).join(' ')),
+          error: (...args) => logs.push('ERROR: ' + args.map(a => String(a)).join(' ')),
+        };
+        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
+        await new AsyncFunction('console', code)(fakeConsole);
+        outputText = logs.join('\n');
+        setOutput(logs.length > 0 ? logs : ['(no output)']);
+      } catch (err) {
+        outputText = 'Error: ' + err.message;
+        setOutput([outputText]);
+      }
+    } else {
+      try {
+        const result = await executeCode({ language: task.language, code });
+        outputText = result.status_id && result.status_id !== 3
+          ? 'Error: ' + (result.compile_output || result.stderr || result.status)
+          : result.stdout || '';
+        setOutput((result.stdout || result.compile_output || result.stderr || '(no output)').split('\n'));
+      } catch (err) {
+        setOutput([
+          '[error] Could not reach the code runner: ' + err.message,
+          'Nothing was submitted, so your attempt is still available. Try again in a moment.',
+        ]);
+        setIsRunning(false);
+        return null;
+      }
+    }
+    const { data, error } = await supabase
+      .from('submissions')
+      .insert({ user_id: user.id, task_id: taskId, code, language: task.language, output: outputText })
+      .select()
+      .single();
+    if (error) {
+      // 42501: direct inserts are closed (0027), so the server was just unreachable.
+      setOutput([error.code === '42501'
+        ? "[error] Couldn't reach the grading server. Nothing was submitted, so your attempt is still available. Try again in a moment."
+        : '[error] ' + (error.message || 'Submission was not saved.')]);
+      setIsRunning(false);
+      return null;
+    }
+    return data;
+  }
+
   async function submitCode() {
     if (!user) return;
     // One-attempt policy: only one submission per task per student
@@ -137,7 +190,13 @@ export default function TaskPage() {
       const { data, error } = await supabase.functions.invoke('submit-task', {
         body: { task_id: taskId, code },
       });
-      if (error) {
+      // Not deployed yet (Supabase answers 404 without CORS headers, so it
+      // shows up as a fetch error): use the old browser path for now. Once
+      // migration 0027 is run that path is refused, which is the point.
+      if (error && (error.name === 'FunctionsFetchError' || error.context?.status === 404)) {
+        sub = await legacySubmit();
+        if (!sub) return;
+      } else if (error) {
         let msg = error.message;
         try {
           const body = await error.context?.json?.();
@@ -145,14 +204,16 @@ export default function TaskPage() {
         } catch { /* keep the generic message */ }
         throw new Error(msg);
       }
-      sub = data.submission;
-      const r = data.run || {};
-      const lines = [];
-      if (r.status_id && r.status_id !== 3) lines.push('[error] ' + r.status);
-      if (r.compile_output) lines.push(r.compile_output);
-      if (r.stdout && task.language !== 'html' && task.language !== 'css') lines.push(...r.stdout.split('\n'));
-      if (r.stderr) lines.push('[stderr] ' + r.stderr);
-      setOutput(lines.length > 0 ? lines : ['(no output)']);
+      if (!sub) {
+        sub = data.submission;
+        const r = data.run || {};
+        const lines = [];
+        if (r.status_id && r.status_id !== 3) lines.push('[error] ' + r.status);
+        if (r.compile_output) lines.push(r.compile_output);
+        if (r.stdout && task.language !== 'html' && task.language !== 'css') lines.push(...r.stdout.split('\n'));
+        if (r.stderr) lines.push('[stderr] ' + r.stderr);
+        setOutput(lines.length > 0 ? lines : ['(no output)']);
+      }
     } catch (err) {
       setOutput(['[error] ' + err.message]);
       setIsRunning(false);

@@ -45,7 +45,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: task } = await admin.from("tasks").select("id, language").eq("id", task_id).maybeSingle();
-  if (!task) return json({ error: "That task doesn't exist" }, 404);
+  // 400, not 404: the page treats 404 as "function not deployed".
+  if (!task) return json({ error: "That task doesn't exist" }, 400);
 
   const { data: open, error: openErr } = await admin.rpc("task_open_to", { p_user: user.id, p_task: task_id });
   if (openErr) return json({ error: `Couldn't check access: ${openErr.message}` }, 500);
