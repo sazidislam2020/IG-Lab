@@ -42,6 +42,7 @@ const NAV = [
       { to: "/admin/designs", label: "Certificates", icon: "palette" },
       { to: "/admin/site-settings", label: "Site settings", icon: "settings" },
       { to: "/learn", label: "Learning engine", icon: "bolt" },
+      { to: "/simulation", label: "Robot lab", icon: "play" },
     ],
   },
 ];
@@ -64,6 +65,7 @@ const TEACHER_NAV = [
     items: [
       { to: "/courses", label: "Course catalog", icon: "book" },
       { to: "/learn", label: "Learning engine", icon: "bolt" },
+      { to: "/simulation", label: "Robot lab", icon: "play" },
     ],
   },
 ];
