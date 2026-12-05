@@ -107,6 +107,9 @@ Top 5 now:
 ## Medium
 
 ### N3. "Start free 7-day trial" doesn't start the trial
+
+**Fixed 6 Dec 2026:** the dashboard now shows "Your free 7-day trial is ready" with a **Start my free trial** button at the top (tracked as `trial_started` from `dashboard`).
+
 - **Seen:**
   1. Every "Start free 7-day trial" button on the home page goes to `/signup`.
   2. After signing up and confirming the email, the person lands on `/dashboard` (`emailRedirectTo` in
@@ -119,6 +122,9 @@ Top 5 now:
   **Start my free trial** button on the dashboard itself. Track both.
 
 ### N4. The welcome email arrives before the account is confirmed
+
+**Fixed 6 Dec 2026** (migration 0032, live): the welcome email goes out when the email is confirmed, and an `email_confirmed` funnel event is recorded.
+
 - **Seen:** right after sign-up, two emails arrive together: "Confirm your email" and "Welcome… your account is
   ready". The welcome email also goes to people who never confirm. I saw this in the live test on 6 December.
 - **Hurts:** all segments. Two emails at once is confusing, and "ready" is wrong until they click confirm.
@@ -171,7 +177,7 @@ Top 5 now:
   - **No lower school tier** for Bangla-medium schools (recommendation 3). The only school plan is ৳4,788 a year
     per student.
   - **Club pack:** "Ask us for the price" (`/schools`), so there's no number to compare.
-  - The parent section shows ৳899 a month only. The ICP's strongest line, "৳8,990 a year, about what 3 months of
+  - **Fixed 6 Dec 2026:** the parent section had ৳899 a month only; a yearly line was added under it ("Or ৳8,990 for the whole year: about what 3 months of offline robotics classes cost"). The ICP's strongest line, "৳8,990 a year, about what 3 months of
     offline robotics costs", isn't used (recommendation 2).
 - **Hurts:** B2 (Bangla-medium schools), C (students wait for a discount), A (the yearly plan isn't pushed).
 - **Fix:**
@@ -204,7 +210,7 @@ Top 5 now:
 
 ## Low
 
-- **L-a. Old settings still in Admin → Site settings.**
+- **L-a. Old settings in the database (not a problem).** Checked again: Site settings already hides them, so admins can't edit them by mistake. Original note:
   - Examples: `hero_badge` "Free robotics education platform", `cta_subtitle` "Join 500+ students…",
     `footer_copyright` "© 2025", and the `feature_1..6` texts.
   - The new home page doesn't use them, but an admin editing them will expect a change.
