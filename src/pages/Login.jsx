@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { supabase } from "../lib/supabase";
@@ -15,6 +15,10 @@ export default function Login() {
   const { colors: t } = useTheme();
   const styles = makeStyles(t);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Only same-site paths, so a link can't send people elsewhere after sign-in.
+  const next = params.get("next");
+  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -23,7 +27,7 @@ export default function Login() {
 
     try {
       await signIn(email, password);
-      navigate("/dashboard");
+      navigate(safeNext || "/dashboard");
     } catch (err) {
       setError(err.message || "Failed to sign in");
     } finally {

@@ -127,15 +127,16 @@ export default function StudentProfile() {
                 <>
                   <div className="st-plan-name">{subscription.plan_name}</div>
                   <p className="st-plan-note">
-                    Every module is open to you
+                    Active
                     {subscription.expires_at ? ` until ${new Date(subscription.expires_at).toLocaleDateString()}` : ""}.
                   </p>
+                  <Button to="/my-plan">My plan</Button>
                 </>
               ) : (
                 <>
                   <div className="st-plan-name">Free</div>
                   <p className="st-plan-note">Free modules and free courses are open to you. A paid plan opens the rest.</p>
-                  <Button to="/payment">See plans</Button>
+                  <Button to="/pricing">See plans</Button>
                 </>
               )}
             </Panel>

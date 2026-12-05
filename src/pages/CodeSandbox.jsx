@@ -4,6 +4,8 @@ import Editor from "@monaco-editor/react";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../contexts/ThemeContext";
 import Icon from "../components/Icon";
+import { UpgradeCard } from "../components/FeatureGate";
+
 
 const LANGUAGES = [
   { id: "javascript", label: "JavaScript", monaco: "javascript" },
@@ -44,6 +46,7 @@ export default function CodeSandbox() {
   const [output, setOutput] = useState([]);
   const [isRunning, setIsRunning] = useState(false);
   const [runs, setRuns] = useState(null); // server-side run allowance
+  const [limitHit, setLimitHit] = useState(0); // runs a day, when today's are used up
   const [previewKey, setPreviewKey] = useState(0); // bump to remount the preview iframe
   const isPreviewLang = language === "html" || language === "css";
 
@@ -61,9 +64,9 @@ export default function CodeSandbox() {
   }
 
   async function runCode() {
-    // Free plan includes 3 sandbox runs/day (HTML/CSS live preview is free).
-    // The server RPC counts today's runs and only allows execution when
-    // under the limit; paid plans and staff are unlimited. Fail-closed.
+    // The plan sets the runs a day (Free: 3; Code Lab: more). HTML/CSS
+    // live preview is free. The server RPC counts today's runs and only
+    // allows execution when under the limit. Fail-closed.
     if (language !== "html" && language !== "css") {
       const { data: gate, error: gateErr } = await supabase.rpc("register_sandbox_run");
       if (gateErr || !gate) {
@@ -76,10 +79,10 @@ export default function CodeSandbox() {
       setRuns(gate);
       if (!gate.allowed) {
         setOutput([
-          "Daily free limit reached (3 runs/day).",
+          `You've used all ${gate.limit} runs for today.`,
           "Your allowance resets at midnight (UTC).",
-          "Upgrade to a paid plan for unlimited runs → /payment",
         ]);
+        setLimitHit(gate.limit);
         return;
       }
     }
@@ -249,6 +252,17 @@ export default function CodeSandbox() {
             <span style={{...S.panelDot, background: isPreviewLang || output.length > 0 ? t.success : t.txtDim}} /> {isPreviewLang ? "PREVIEW — LIVE" : "OUTPUT"}
           </div>
           <div style={S.output}>
+            {limitHit > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <UpgradeCard
+                  feature="code_lab"
+                  compact
+                  title={`That's all ${limitHit} runs for today`}
+                  message="Code Lab raises your runs a day and gives you unlimited projects. HTML and CSS previews stay free."
+                  onClose={() => setLimitHit(0)}
+                />
+              </div>
+            )}
             {isPreviewLang ? (
               <iframe
                 key={previewKey}

@@ -659,6 +659,10 @@ begin
   if exists (select 1 from live_classes where id = new.class_id and host_id = new.user_id) then
     return new;
   end if;
+  -- rejoining a class already counted (upsert on the same row)
+  if exists (select 1 from class_attendance where class_id = new.class_id and user_id = new.user_id) then
+    return new;
+  end if;
   if public.has_feature(new.user_id, 'live_classes') then
     return new;
   end if;

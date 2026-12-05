@@ -6,6 +6,8 @@ import { TEMPLATES } from "../lib/projectTemplates";
 import { PageHeader, Button, EmptyState, Skeleton, SearchInput, Dialog, Field, useToast } from "../components/admin/ui";
 import { timeAgo, fullDate } from "../components/admin/format";
 import Icon from "../components/Icon";
+import { UpgradeCard } from "../components/FeatureGate";
+import { useEntitlements } from "../contexts/EntitlementsContext";
 import "./TeacherPages.css";
 import "./StudentPages.css";
 
@@ -19,6 +21,9 @@ export default function ProjectsPage() {
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [toast, showToast] = useToast();
+  const ent = useEntitlements();
+  const maxProjects = ent.limit("projects");
+  const atLimit = maxProjects !== null && projects !== null && projects.length >= maxProjects;
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -66,6 +71,12 @@ export default function ProjectsPage() {
       />
 
       {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 14 }}>Couldn't load your projects: {error}</div>}
+      {maxProjects !== null && projects !== null && (
+        <p className="adm-help" style={{ margin: "-6px 0 14px" }}>
+          {projects.length} of {maxProjects} project{maxProjects === 1 ? "" : "s"} on your plan.
+          {atLimit && <> <Link className="adm-link" to="/pricing?feature=code_lab">Get Code Lab</Link> for unlimited projects.</>}
+        </p>
+      )}
 
       {projects && projects.length > 6 && (
         <div className="adm-toolbar">
@@ -211,7 +222,13 @@ function NewProject({ userId, onClose, onCreated }) {
             </label>
           ))}
         </fieldset>
-        {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 12 }}>{error}</div>}
+        {error && /Upgrade to Code Lab/.test(error) ? (
+          <div style={{ marginTop: 12 }}>
+            <UpgradeCard feature="code_lab" compact title="You've reached your plan's projects" message={error} />
+          </div>
+        ) : error ? (
+          <div className="adm-notice adm-notice-danger" style={{ marginTop: 12 }}>{error}</div>
+        ) : null}
       </form>
     </Dialog>
   );

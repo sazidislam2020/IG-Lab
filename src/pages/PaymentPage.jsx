@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../hooks/useSubscription";
 import { supabase } from "../lib/supabase";
@@ -34,7 +34,15 @@ function parseFeatures(f) {
   }
 }
 
+// Plans are bought on /pricing → /checkout now (migration 0028); this page
+// stays for certificate payments (/payment?certificate=<courseId>).
 export default function PaymentPage() {
+  const [params] = useSearchParams();
+  if (!params.get("certificate")) return <Navigate to="/my-plan" replace />;
+  return <CertificatePayment />;
+}
+
+function CertificatePayment() {
   const { user, profile } = useAuth();
   const approved = profile?.status === "approved";
   const [params, setParams] = useSearchParams();

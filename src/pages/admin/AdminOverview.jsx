@@ -105,12 +105,14 @@ async function loadOverview(isSuperAdmin) {
     count(supabase.from("courses").select("id", { count: "exact", head: true })),
     count(
       supabase
-        .from("user_subscriptions")
+        .from("memberships")
         .select("id", { count: "exact", head: true })
         .eq("status", "active")
-        .neq("plan_name", "Explorer")
+        .in("source", ["payment", "legacy", "coupon"])
+        .gt("ends_at", new Date().toISOString())
     ),
-    supabase.from("payments").select("amount").eq("status", "completed"),
+    // Taka only: USD payments are shown under Subscriptions → Revenue.
+    supabase.from("payments").select("amount").eq("status", "completed").eq("currency", "BDT"),
     supabase.from("profiles").select("id").eq("role", "teacher").eq("status", "approved"),
     supabase.from("course_teachers").select("teacher_id"),
     supabase

@@ -149,9 +149,9 @@ export default function CourseDetailPage() {
       {showUpsell && (
         <div className="st-plan">
           <span>
-            <strong>{paidCount} module{paidCount === 1 ? " needs" : "s need"} a paid plan.</strong> The free modules are open to you now.
+            <strong>{paidCount} module{paidCount === 1 ? " needs" : "s need"} the Courses feature.</strong> The free modules are open to you now. Courses is in every plan from Starter up, or on its own.
           </span>
-          <Button to="/payment">See plans</Button>
+          <Button to="/pricing?feature=courses">See plans</Button>
         </div>
       )}
 
@@ -227,7 +227,7 @@ function Module({ mod, index, state, passed }) {
           </div>
           {mod.description && <div className="st-module-sub">{mod.description}</div>}
         </div>
-        {state.status === "paid" && <Button to="/payment">See plans</Button>}
+        {state.status === "paid" && <Button to="/pricing?feature=courses">See plans</Button>}
         {open && mod.module_type === "live" && <Button to={`/classes?module=${mod.id}`}>Live classes</Button>}
       </div>
 

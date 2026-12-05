@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../contexts/ThemeContext";
+import { useEntitlements } from "../../contexts/EntitlementsContext";
 import DesignRenderer from "./DesignRenderer";
 import { fetchActiveDesign, fetchSiteIdentity } from "../../lib/design/templates";
 import { buildData, defaultCertificateDesign, defaultPosterDesign } from "../../lib/design/model";
@@ -33,6 +34,18 @@ export default function CertificateSection({
   const [completion, setCompletion] = useState(null);
   const [pendingPay, setPendingPay] = useState(null);
   const [busy, setBusy] = useState("");
+  // Plans with "certificates" (All Access, schools) unlock them at no cost.
+  const ent = useEntitlements();
+  const [claimed, setClaimed] = useState(false);
+  const [claimErr, setClaimErr] = useState("");
+  async function claim() {
+    setBusy("claim");
+    setClaimErr("");
+    const { error } = await supabase.rpc("claim_included_certificate", { p_course_id: course.id });
+    setBusy("");
+    if (error) return setClaimErr(error.message);
+    setClaimed(true);
+  }
 
   useEffect(() => {
     (async () => {
@@ -87,7 +100,7 @@ export default function CertificateSection({
     site: identity,
   });
 
-  const isLocked = !!certificate && certificate.locked === true;
+  const isLocked = !!certificate && certificate.locked === true && !claimed;
   const certPrice = Number(course?.certificate_price || 0);
   const completed = isComplete || !!completion || !!certificate;
 
@@ -96,7 +109,7 @@ export default function CertificateSection({
   const posterData = data;
 
   // A payment already sent for this certificate and waiting for an admin.
-  const locked = !!certificate && certificate.locked === true;
+  const locked = isLocked;
   useEffect(() => {
     if (!locked || !profile?.id || !course?.id) return;
     supabase
@@ -194,7 +207,14 @@ export default function CertificateSection({
                 <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", textAlign: "center" }}>
                   Course completed — unlock your certificate
                 </div>
-                {pendingPay ? (
+                {ent.has("certificates") ? (
+                  <>
+                    <button type="button" onClick={claim} disabled={busy === "claim"} style={{ ...primary, fontSize: 15, padding: "12px 28px", cursor: "pointer" }}>
+                      {busy === "claim" ? "Unlocking…" : "Unlock free with your plan"}
+                    </button>
+                    {claimErr && <div style={{ fontSize: 13, color: "#FCA5A5" }}>{claimErr}</div>}
+                  </>
+                ) : pendingPay ? (
                   <div style={{ fontSize: 13, color: "#fff", maxWidth: 340, textAlign: "center", lineHeight: 1.5 }}>
                     Your payment is waiting for an admin to confirm it. We'll email you when the certificate is unlocked.
                   </div>
@@ -206,7 +226,9 @@ export default function CertificateSection({
               </div>
             </div>
             <p style={{ fontSize: 12, color: t.txtDim, textAlign: "center", marginTop: 12 }}>
-              A one-time payment unlocks download and sharing for this certificate.
+              {ent.has("certificates")
+                ? "Your plan includes certificates, so there's nothing to pay."
+                : <>A one-time payment unlocks download and sharing for this certificate. <Link to="/pricing?feature=certificates" style={{ color: "inherit" }}>All Access</Link> includes every certificate.</>}
             </p>
           </>
         ) : certBlock ? (

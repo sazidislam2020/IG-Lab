@@ -34,7 +34,7 @@ export default function AdminAnalytics() {
           headCount(supabase.from("submissions").select("id", { count: "exact", head: true }).eq("passed", true)),
           // Server-side totals per student; avoids downloading every points_ledger row.
           supabase.rpc("get_leaderboard", { p_limit: 1000 }).then(({ data: d }) => d || []),
-          supabase.from("payments").select("amount, paid_at, created_at").eq("status", "completed").then(({ data: d }) => d || []),
+          supabase.from("payments").select("amount, paid_at, created_at").eq("status", "completed").eq("currency", "BDT").then(({ data: d }) => d || []),
           loadCourses(),
         ]);
         if (cancelled) return;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
+import { useEntitlements } from "../contexts/EntitlementsContext";
 import Icon from "../components/Icon";
 
 // The bundled Learning Engine (scripts/build-learning-engine.mjs copies
@@ -27,6 +28,10 @@ export default function Learn() {
   const navigate = useNavigate();
   const { user } = useAuth(); // session exists: ProtectedRoute already gated
   const { colors: t, theme } = useTheme();
+  const ent = useEntitlements();
+  // Plan features the engine needs: its labs ask for "data_lab".
+  const features = ent.loading ? null : ent.isStaff ? ["data_lab", "data_reader"] : ent.features;
+  const featureKey = features ? features.join(",") : "";
   const frameRef = useRef(null);
   const [loaded, setLoaded] = useState(false);
   const [loadKey, setLoadKey] = useState(0); // bump to remount the iframe
@@ -48,19 +53,26 @@ export default function Learn() {
 
   // Theme and user go to the engine by postMessage (same origin only), never
   // in the URL. The engine asks with "le:ready" when it starts, and gets an
-  // update whenever the theme changes. The user id only keys its storage, so
-  // two people on one browser keep separate libraries.
+  // update whenever the theme or plan changes. The user id only keys its
+  // storage, so two people on one browser keep separate libraries. The
+  // engine asks with "le:upgrade" when someone opens a locked lab.
   useEffect(() => {
-    const msg = { type: "ignite:context", theme, user: user?.id || "local" };
+    const msg = { type: "ignite:context", theme, user: user?.id || "local", ...(features ? { features } : {}) };
     const targets = () => [frameRef.current?.contentWindow, popupRef.current].filter((w) => w && !w.closed);
     const onMsg = (e) => {
-      if (e.origin !== window.location.origin || e.data?.type !== "le:ready") return;
-      if (targets().includes(e.source)) e.source.postMessage(msg, window.location.origin);
+      if (e.origin !== window.location.origin || !targets().includes(e.source)) return;
+      if (e.data?.type === "le:ready") e.source.postMessage(msg, window.location.origin);
+      if (e.data?.type === "le:upgrade") {
+        const f = /^[a-z_]{2,30}$/.test(e.data.feature || "") ? e.data.feature : "data_lab";
+        navigate(`/pricing?feature=${f}`);
+      }
     };
     window.addEventListener("message", onMsg);
     targets().forEach((w) => w.postMessage(msg, window.location.origin));
     return () => window.removeEventListener("message", onMsg);
-  }, [theme, user?.id, loadKey]);
+    // features is read through featureKey so a new array with the same items doesn't resend.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme, user?.id, loadKey, featureKey, navigate]);
 
   useEffect(() => {
     const prev = document.title;

@@ -1,0 +1,60 @@
+/* Admin → Subscriptions (sub-). */
+.sub-tabs { margin-bottom: 16px; overflow-x: auto; }
+.sub-stack { display: grid; gap: 16px; }
+.sub-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.sub-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--adm-radius);
+  padding: 14px 16px;
+}
+.sub-kpi-label { font-size: 12px; color: var(--txt-sec); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.sub-kpi-value { font-family: var(--adm-font-display); font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.sub-kpi-sub { font-size: 14px; color: var(--txt-sec); font-weight: 500; }
+.sub-kpi-hint { font-size: 12.5px; color: var(--txt-sec); margin-top: 2px; }
+.sub-two { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.sub-bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; height: 180px; align-items: end; }
+.sub-bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.sub-bar { width: 100%; max-width: 44px; min-height: 2px; background: var(--accent); border-radius: 6px 6px 2px 2px; }
+.sub-bar-val { font-size: 11px; color: var(--txt-sec); white-space: nowrap; }
+.sub-bar-label { font-size: 12px; color: var(--txt-sec); }
+.sub-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.sub-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.sub-list li:last-child { border-bottom: 0; }
+.sub-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+.sub-feat-cell { max-width: 260px; color: var(--txt-sec); font-size: 13px; }
+.sub-toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.sub-note { max-width: 260px; white-space: normal; }
+.sub-form { display: grid; gap: 14px; }
+.sub-form .adm-field { margin: 0; }
+.sub-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: start; }
+.sub-form-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sub-form-row-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sub-fieldset { border: 1px solid var(--border); border-radius: var(--adm-radius-sm); padding: 12px 14px; margin: 0; display: grid; gap: 10px; }
+.sub-fieldset legend { padding: 0 6px; }
+.sub-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 12px; }
+.sub-check { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.sub-check-inline { align-self: end; padding-bottom: 10px; }
+.sub-radios { display: flex; gap: 16px; }
+.sub-switches { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.sub-color { padding: 2px; height: 38px; }
+.sub-left { margin-right: auto; }
+.sub-limits { display: grid; gap: 8px; }
+.sub-limit-row { display: grid; grid-template-columns: 180px 1fr; gap: 10px; align-items: center; }
+.sub-limit-row .adm-label { margin: 0; }
+.sub-limit-ctl { display: flex; gap: 8px; }
+.sub-limit-ctl .adm-input { max-width: 120px; }
+.sub-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.sub-settings section { display: grid; gap: 12px; align-content: start; }
+.sub-h3 { font-size: 14px; font-weight: 700; margin: 0; }
+.sub-picked { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--adm-radius-sm); }
+.sub-people { list-style: none; margin: 6px 0 0; padding: 0; border: 1px solid var(--border); border-radius: var(--adm-radius-sm); max-height: 220px; overflow: auto; }
+.sub-people button { display: block; width: 100%; text-align: left; padding: 8px 12px; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--txt); cursor: pointer; font: inherit; }
+.sub-people li:last-child button { border-bottom: 0; }
+.sub-people button:hover, .sub-people button:focus-visible { background: var(--bg); }
+.sub-linkbtn { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+@media (max-width: 900px) {
+  .sub-two, .sub-settings { grid-template-columns: 1fr; }
+  .sub-form-row-3, .sub-form-row-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sub-limit-row { grid-template-columns: 1fr; }
+}

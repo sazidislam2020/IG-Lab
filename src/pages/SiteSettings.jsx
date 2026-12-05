@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import {
   PageHeader,
@@ -22,7 +23,7 @@ const SECTIONS = [
   { key: "partners", label: "Partner logos", desc: "Logos in the scrolling strip under the hero.", managed: "partners" },
   { key: "features", label: "Features", desc: "The feature cards, their text and accent colours." },
   { key: "how", label: "How it works", desc: "The three steps that explain how to get started." },
-  { key: "pricing", label: "Pricing", desc: "Pricing heading and the plans shown on the home and payment pages.", managed: "pricing" },
+  { key: "pricing", label: "Pricing", desc: "The pricing heading on the home page. Plans and prices are under Subscriptions.", managed: "pricing" },
   { key: "cta", label: "Call to action", desc: "The sign-up banner near the bottom of the page." },
   { key: "footer", label: "Footer", desc: "Footer text and links." },
   { key: "theme", label: "Colours", desc: "Brand colours used on the public site." },
@@ -185,7 +186,15 @@ export default function SiteSettings() {
             )}
           </Panel>
 
-          {section.managed === "pricing" && <PlansManager showToast={showToast} />}
+          {section.managed === "pricing" && (
+            <Panel title="Plans and prices">
+              <p className="adm-help" style={{ margin: 0 }}>
+                Plans, prices, custom packages, trials and coupons are managed under{" "}
+                <Link className="adm-link" to="/admin/subscriptions?tab=plans">Subscriptions</Link>. The home page shows the Free plan and the bundles
+                from there; the full list is on the <Link className="adm-link" to="/pricing">pricing page</Link>.
+              </p>
+            </Panel>
+          )}
           {section.managed === "partners" && <PartnersManager showToast={showToast} />}
         </div>
       </div>
@@ -315,260 +324,6 @@ function ColorField({ id, value, onChange }) {
         aria-invalid={!valid && value !== ""}
       />
     </div>
-  );
-}
-
-// ─── Pricing plans ─────────────────────────────────────────────────
-
-function parseFeatures(f) {
-  if (Array.isArray(f)) return f;
-  if (typeof f === "string") {
-    try {
-      const v = JSON.parse(f);
-      return Array.isArray(v) ? v : [];
-    } catch (_e) {
-      return [];
-    }
-  }
-  return [];
-}
-
-function PlansManager({ showToast }) {
-  const [plans, setPlans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(null); // plan object (new plans have no id)
-  const [deleting, setDeleting] = useState(null);
-
-  const fetchPlans = useCallback(async () => {
-    const { data, error } = await supabase.from("site_pricing_plans").select("*").order("sort_order");
-    if (error) showToast(`Plans didn't load: ${error.message}`, "error");
-    setPlans(data || []);
-    setLoading(false);
-  }, [showToast]);
-
-  useEffect(() => {
-    fetchPlans();
-  }, [fetchPlans]);
-
-  async function toggleActive(p) {
-    const { error } = await supabase.from("site_pricing_plans").update({ is_active: !p.is_active }).eq("id", p.id);
-    if (error) return showToast(`Not changed: ${error.message}`, "error");
-    showToast(p.is_active ? `${p.name} hidden from the site` : `${p.name} shown on the site`);
-    fetchPlans();
-  }
-
-  async function confirmDelete() {
-    const { error } = await supabase.from("site_pricing_plans").delete().eq("id", deleting.id);
-    if (error) return showToast(`Not deleted: ${error.message}`, "error");
-    showToast(`${deleting.name} deleted`);
-    setDeleting(null);
-    fetchPlans();
-  }
-
-  const closeEditor = useCallback(() => setEditing(null), []);
-  const closeDelete = useCallback(() => setDeleting(null), []);
-
-  return (
-    <Panel
-      title="Plans"
-      className="ss-managed"
-      bodyClassName="ss-managed-body"
-      action={
-        <Button
-          variant="primary"
-          onClick={() =>
-            setEditing({
-              name: "",
-              price: "",
-              discount_price: "",
-              period: "/month",
-              features: [""],
-              accent_color: "#A1A1AA",
-              is_popular: false,
-              is_active: true,
-              sort_order: plans.length + 1,
-            })
-          }
-        >
-          Add plan
-        </Button>
-      }
-    >
-      {loading ? (
-        <div style={{ padding: 18 }}>
-          <Skeleton height={40} />
-        </div>
-      ) : plans.length === 0 ? (
-        <EmptyState title="No plans yet">Add a plan to show pricing on the home page.</EmptyState>
-      ) : (
-        <ul className="ss-rows">
-          {plans.map((p) => (
-            <li key={p.id} className={`ss-row${p.is_active ? "" : " ss-row-off"}`}>
-              <span className="ss-plan-dot" style={{ background: p.accent_color }} aria-hidden="true" />
-              <div className="ss-row-main">
-                <div className="ss-row-title">
-                  {p.name}
-                  {p.is_popular && <Badge tone="warn">Most popular</Badge>}
-                  {!p.is_active && <Badge>Hidden</Badge>}
-                </div>
-                <div className="ss-row-sub">
-                  {p.discount_price ? (
-                    <>
-                      {p.discount_price} <s>{p.price}</s>
-                    </>
-                  ) : (
-                    p.price
-                  )}{" "}
-                  {p.period} — {parseFeatures(p.features).length} features
-                </div>
-              </div>
-              <div className="ss-row-actions">
-                <Button variant="ghost" onClick={() => toggleActive(p)}>
-                  {p.is_active ? "Hide" : "Show"}
-                </Button>
-                <Button onClick={() => setEditing({ ...p, features: parseFeatures(p.features) })}>Edit</Button>
-                <Button variant="danger" onClick={() => setDeleting(p)}>
-                  Delete
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {editing && (
-        <PlanDialog
-          plan={editing}
-          onClose={closeEditor}
-          onSaved={(msg) => {
-            setEditing(null);
-            showToast(msg);
-            fetchPlans();
-          }}
-          onError={(msg) => showToast(msg, "error")}
-        />
-      )}
-
-      {deleting && (
-        <Dialog
-          title={`Delete ${deleting.name}?`}
-          onClose={closeDelete}
-          footer={
-            <>
-              <Button onClick={closeDelete}>Cancel</Button>
-              <Button variant="danger" onClick={confirmDelete}>
-                Delete plan
-              </Button>
-            </>
-          }
-        >
-          <p>
-            It disappears from the home and payment pages. Existing subscribers keep their plan. To take it off the
-            site temporarily, use Hide instead.
-          </p>
-        </Dialog>
-      )}
-    </Panel>
-  );
-}
-
-function PlanDialog({ plan, onClose, onSaved, onError }) {
-  const [p, setP] = useState(() => ({ ...plan, features: plan.features.length ? plan.features : [""] }));
-  const [saving, setSaving] = useState(false);
-  const set = (patch) => setP((prev) => ({ ...prev, ...patch }));
-
-  async function save() {
-    if (!p.name.trim() || !p.price.trim()) return onError("A plan needs a name and a price.");
-    setSaving(true);
-    const row = {
-      name: p.name.trim(),
-      price: p.price.trim(),
-      discount_price: p.discount_price?.trim() || null,
-      period: p.period.trim(),
-      // Store a real JSON array: the payment page maps over it directly.
-      features: p.features.map((f) => f.trim()).filter(Boolean),
-      accent_color: p.accent_color,
-      is_popular: p.is_popular,
-      sort_order: p.sort_order,
-    };
-    const { error } = p.id
-      ? await supabase.from("site_pricing_plans").update(row).eq("id", p.id)
-      : await supabase.from("site_pricing_plans").insert({ ...row, is_active: true });
-    setSaving(false);
-    if (error) return onError(`Plan not saved: ${error.message}`);
-    onSaved(p.id ? `${row.name} updated` : `${row.name} added`);
-  }
-
-  return (
-    <Dialog
-      title={p.id ? `Edit ${plan.name}` : "Add plan"}
-      onClose={onClose}
-      width={560}
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" onClick={save} disabled={saving}>
-            {saving ? "Saving…" : p.id ? "Save plan" : "Add plan"}
-          </Button>
-        </>
-      }
-    >
-      <div className="ss-form-grid">
-        <Field label="Name">
-          {(id) => <input id={id} className="adm-input" value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Builder" />}
-        </Field>
-        <Field label="Period">
-          {(id) => <input id={id} className="adm-input" value={p.period} onChange={(e) => set({ period: e.target.value })} placeholder="/month" />}
-        </Field>
-        <Field label="Price">
-          {(id) => <input id={id} className="adm-input" value={p.price} onChange={(e) => set({ price: e.target.value })} placeholder="৳500" />}
-        </Field>
-        <Field label="Sale price" help="Optional. The regular price is shown crossed out.">
-          {(id) => (
-            <input
-              id={id}
-              className="adm-input"
-              value={p.discount_price || ""}
-              onChange={(e) => set({ discount_price: e.target.value })}
-              placeholder="৳400"
-            />
-          )}
-        </Field>
-        <Field label="Accent colour">{(id) => <ColorField id={id} value={p.accent_color} onChange={(v) => set({ accent_color: v })} />}</Field>
-        <div className="adm-field ss-check-field">
-          <label className="adm-check">
-            <input type="checkbox" checked={p.is_popular} onChange={(e) => set({ is_popular: e.target.checked })} />
-            Mark as most popular
-          </label>
-        </div>
-      </div>
-
-      <div className="adm-field">
-        <div className="adm-label">Features</div>
-        {p.features.map((f, i) => (
-          <div key={i} className="ss-feature-row">
-            <input
-              className="adm-input"
-              value={f}
-              aria-label={`Feature ${i + 1}`}
-              onChange={(e) => set({ features: p.features.map((x, j) => (j === i ? e.target.value : x)) })}
-              placeholder="e.g. Unlimited sandbox runs"
-            />
-            <Button
-              variant="ghost"
-              aria-label={`Remove feature ${i + 1}`}
-              onClick={() => set({ features: p.features.filter((_, j) => j !== i) })}
-              disabled={p.features.length === 1}
-            >
-              Remove
-            </Button>
-          </div>
-        ))}
-        <Button variant="ghost" onClick={() => set({ features: [...p.features, ""] })}>
-          Add feature
-        </Button>
-      </div>
-    </Dialog>
   );
 }
 

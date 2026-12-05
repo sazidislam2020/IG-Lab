@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { loadCatalog, money } from "../lib/billing";
 import { useTheme } from "../contexts/ThemeContext";
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -413,15 +414,24 @@ function HowItWorks({ S, TC }) {
 function Pricing({ S, TC }) {
   const c = TC;
   const [plans, setPlans] = useState([]);
+  // The Free plan and the bundles from the subscription catalog (0028);
+  // the full list, single features and the package builder are on /pricing.
   useEffect(() => {
-    supabase.from("site_pricing_plans").select("*").eq("is_active", true).order("sort_order")
-      .then(({ data }) => {
-        if (data) setPlans(data.map(p => ({
-          ...p,
-          features: typeof p.features === "string" ? JSON.parse(p.features) : (p.features || []),
-          accent: p.accent_color || T.txtSec,
-        })));
-      }).catch(() => {});
+    loadCatalog().then((cat) => {
+      if (cat.error) return;
+      const fname = (k) => cat.features.find((f) => f.key === k)?.name || k;
+      const shown = cat.plans.filter((p) => p.is_active && p.is_public && (p.kind === "free" || p.kind === "bundle"));
+      setPlans(shown.map((p) => ({
+        name: p.name,
+        price: p.kind === "free" ? "Free" : money(p.price_month_bdt, "BDT"),
+        period: p.kind === "free" ? "forever" : "/month",
+        popular: !!p.highlight,
+        accent: p.accent_color || T.txtSec,
+        features: p.kind === "free"
+          ? ["Free course modules", "Learning Engine library", `${p.limits?.code_runs_per_day ?? 3} code runs a day`]
+          : p.features.filter((k) => k !== "data_reader").map(fname),
+      })));
+    }).catch(() => {});
   }, []);
 
   return (
@@ -458,13 +468,17 @@ function Pricing({ S, TC }) {
                   </li>
                 ))}
               </ul>
-              <Link to="/signup" style={{ display: "block", width: "100%", textAlign: "center", fontFamily: T.fontBody, fontSize: 14, fontWeight: 700, padding: "12px 0", borderRadius: 10, textDecoration: "none", transition: "all 0.3s " + T.ease, cursor: "pointer", background: p.popular ? `linear-gradient(135deg, ${T.accent}, ${T.accentDark})` : "transparent",              border: p.popular ? "none" : `1px solid ${c.border}`, color: p.popular ? T.accentInk : c.txtSec }}>
-                {p.name === "Institution" ? "Contact Us" : "Get Started"}
+              <Link to={p.price === "Free" ? "/signup" : "/pricing"} style={{ display: "block", width: "100%", textAlign: "center", fontFamily: T.fontBody, fontSize: 14, fontWeight: 700, padding: "12px 0", borderRadius: 10, textDecoration: "none", transition: "all 0.3s " + T.ease, cursor: "pointer", background: p.popular ? `linear-gradient(135deg, ${T.accent}, ${T.accentDark})` : "transparent",              border: p.popular ? "none" : `1px solid ${c.border}`, color: p.popular ? T.accentInk : c.txtSec }}>
+                {p.price === "Free" ? "Start free" : "See plans"}
               </Link>
             </div>
           </Reveal>
         ))}
       </div>
+      <p style={{ fontFamily: T.fontBody, fontSize: 14, color: c.txtSec, textAlign: "center", marginTop: 28 }}>
+        Want just one feature, or your own mix? <Link to="/pricing" style={{ color: T.accent, fontWeight: 600 }}>See every plan</Link> or{" "}
+        <Link to="/pricing/build" style={{ color: T.accent, fontWeight: 600 }}>build your own package</Link>.
+      </p>
     </section>
   );
 }

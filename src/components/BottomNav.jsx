@@ -13,14 +13,14 @@ export default function BottomNav() {
   // Don't show on landing, login, signup, password-reset pages
   // The robot lab is a full-screen tool with its own Back link and a panel
   // at the bottom of the screen on phones.
-  const hideOn = ["/", "/login", "/signup", "/reset-password", "/simulation"];
+  const hideOn = ["/", "/login", "/signup", "/reset-password", "/simulation", "/pricing", "/pricing/build"];
   if (hideOn.includes(location.pathname)) return null;
   // The admin area has its own navigation (sidebar / mobile drawer).
   if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) return null;
   if (location.pathname === "/teacher" || location.pathname.startsWith("/teacher/")) return null;
   // Staff use the sidebar shell's menu on the shared pages too; students keep
   // this bar everywhere so phone navigation stays the same across the app.
-  const SHELL = ["/dashboard", "/courses", "/leaderboard", "/profile", "/payment"];
+  const SHELL = ["/dashboard", "/courses", "/leaderboard", "/profile", "/payment", "/my-plan", "/checkout", "/school"];
   const SHELL_EXACT = ["/classes", "/projects"]; // their sub-pages are full screen
   const inShell =
     SHELL_EXACT.includes(location.pathname) ||

@@ -21,8 +21,14 @@ import Leaderboard from "./pages/Leaderboard";
 import StudentProfile from "./pages/StudentProfile";
 import AdminCourses from "./pages/AdminCourses";
 import AuditLog from "./pages/AuditLog";
-import LabGate from "./components/LabGate";
-import LearnGate from "./components/LearnGate";
+import FeatureGate from "./components/FeatureGate";
+import { EntitlementsProvider } from "./contexts/EntitlementsContext";
+import Pricing from "./pages/billing/Pricing";
+import PackageBuilder from "./pages/billing/PackageBuilder";
+import Checkout from "./pages/billing/Checkout";
+import MyPlan from "./pages/billing/MyPlan";
+import SchoolSeats from "./pages/billing/SchoolSeats";
+import AdminSubscriptions from "./pages/admin/subscriptions/AdminSubscriptions";
 import ProjectsPage from "./pages/ProjectsPage";
 import ProjectEditor from "./pages/ProjectEditor";
 import LiveClassesPage from "./pages/LiveClassesPage";
@@ -56,6 +62,7 @@ export default function App() {
     <ErrorBoundary>
     <BrowserRouter>
       <AuthProvider>
+        <EntitlementsProvider>
         <ThemeProvider>
         {/* Keyboard/screen-reader skip link; main wraps the routes with
             display:contents so page layouts are completely unaffected.
@@ -71,6 +78,9 @@ export default function App() {
           <Route path="/signup" element={<SignUp />} />
           {/* Password-reset link target (recovery session, not gated) */}
           <Route path="/reset-password" element={<ResetPassword />} />
+          {/* Pricing and the package builder are public */}
+          <Route path="/pricing" element={<Pricing />} />
+          <Route path="/pricing/build" element={<PackageBuilder />} />
 
           <Route
             path="/tasks/:taskId"
@@ -108,6 +118,9 @@ export default function App() {
             <Route path="/classes" element={<LiveClassesPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/payment" element={<PaymentPage />} />
+            <Route path="/my-plan" element={<MyPlan />} />
+            <Route path="/checkout" element={<Checkout />} />
+            <Route path="/school" element={<SchoolSeats />} />
           </Route>
 
           {/* Teacher area — same shell as admin (sidebar + top bar); the
@@ -158,6 +171,14 @@ export default function App() {
               }
             />
             <Route
+              path="/admin/subscriptions"
+              element={
+                <ProtectedRoute requiredRole="super_admin">
+                  <AdminSubscriptions />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin/audit-log"
               element={
                 <ProtectedRoute requiredRole="super_admin">
@@ -200,23 +221,21 @@ export default function App() {
             path="/simulation"
             element={
               <ProtectedRoute>
-                <LabGate>
+                <FeatureGate feature="robot_lab" page>
                   <Suspense fallback={<div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#888" }}>Loading the robot lab…</div>}>
                     <RobotLab />
                   </Suspense>
-                </LabGate>
+                </FeatureGate>
               </ProtectedRoute>
             }
           />
 
-          {/* Learning Engine (bundled static sub-app) — admin-set free/paid */}
+          {/* Learning Engine: the library is free; the labs need Data Lab (the engine locks them) */}
           <Route
             path="/learn"
             element={
               <ProtectedRoute>
-                <LearnGate>
-                  <Learn />
-                </LearnGate>
+                <Learn />
               </ProtectedRoute>
             }
           />
@@ -227,6 +246,7 @@ export default function App() {
         </main>
         <BottomNav />
         </ThemeProvider>
+        </EntitlementsProvider>
       </AuthProvider>
     </BrowserRouter>
     </ErrorBoundary>

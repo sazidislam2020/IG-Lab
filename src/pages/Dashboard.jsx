@@ -3,6 +3,7 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { useSubscription } from "../hooks/useSubscription";
+import { useEntitlements } from "../contexts/EntitlementsContext";
 import { loadCourses, nextTask, MODULE_TYPES } from "../lib/studentData";
 import { PageHeader, Panel, Button, Badge, EmptyState, Skeleton } from "../components/admin/ui";
 import { timeAgo, fullDate } from "../components/admin/format";
@@ -19,7 +20,7 @@ function greeting() {
 }
 
 async function loadHome(userId) {
-  const [courseData, points, recent, board, classes, settings] = await Promise.all([
+  const [courseData, points, recent, board, classes] = await Promise.all([
     loadCourses(userId),
     supabase.from("points_ledger").select("points").eq("user_id", userId),
     supabase
@@ -36,7 +37,6 @@ async function loadHome(userId) {
       .neq("status", "ended")
       .order("scheduled_at")
       .limit(3),
-    supabase.from("site_settings").select("setting_key, setting_value").in("setting_key", ["lab_access_mode", "learn_access_mode"]),
   ]);
 
   const ranked = (board.data || []).map((r, i) => ({
@@ -45,8 +45,6 @@ async function loadHome(userId) {
     points: Number(r.total_points),
     rank: i + 1,
   }));
-  const modes = {};
-  for (const r of settings.data || []) modes[r.setting_key] = r.setting_value;
 
   // Course name per task, from the module structure (tasks aren't always on a level).
   const courseOfTask = {};
@@ -60,8 +58,7 @@ async function loadHome(userId) {
     // Only students with points count as "on the board".
     me: ranked.find((r) => r.id === userId && r.points > 0) || null,
     classes: classes.data || [],
-    labMode: modes.lab_access_mode || "free",
-    learnMode: modes.learn_access_mode || "free",
+
     error: courseData.error || points.error || recent.error || null,
   };
 }
@@ -69,6 +66,7 @@ async function loadHome(userId) {
 export default function Dashboard() {
   const { user, profile, isTeacher, isAdmin, loading: authLoading } = useAuth();
   const { subscription, isFree, isPaid, loading: subLoading } = useSubscription(user?.id);
+  const ent = useEntitlements();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState("");
 
@@ -140,20 +138,23 @@ export default function Dashboard() {
 
       <UpNext upNext={upNext} mine={mine} />
 
-      {!subLoading && isFree && (
+      {!subLoading && !isPaid && (
         <div className="st-plan">
           <span>
-            <strong>You're on the free plan.</strong> Free modules are open to you; paid modules need a plan.
+            <strong>You're on the free plan.</strong> Free modules are open to you; the rest of the courses and labs need a plan.
+            {ent.trial?.enabled && !ent.trial?.used && ` Try everything free for ${ent.trial.days} days.`}
           </span>
-          <Button to="/payment">See plans</Button>
+          <Button to="/pricing">See plans</Button>
         </div>
       )}
       {!subLoading && isPaid && subscription && (
         <div className="st-plan st-plan-paid">
           <span>
-            <strong>{subscription.plan_name} plan</strong>: every module is open to you
+            <strong>{subscription.plan_name}</strong>
+            {isFree ? ": paid course modules aren't in it" : ": every course module is open to you"}
             {subscription.expires_at ? `, until ${new Date(subscription.expires_at).toLocaleDateString()}` : ""}.
           </span>
+          <Button variant="ghost" to="/my-plan">My plan</Button>
         </div>
       )}
 
@@ -271,14 +272,14 @@ export default function Dashboard() {
                 icon="bolt"
                 title="Learning engine"
                 sub="Reading, SQL and Python labs"
-                lock={data.learnMode === "paid" && isFree ? "Paid plan" : null}
+                lock={!ent.has("data_lab") ? "Library free, labs need Data Lab" : null}
               />
               <Tool
                 to="/simulation"
                 icon="play"
                 title="Robot lab"
                 sub="Program a robot in 3D"
-                lock={data.labMode === "restricted" ? "Staff only" : data.labMode === "paid" && isFree ? "Paid plan" : null}
+                lock={!ent.has("robot_lab") ? "Robot Lab plan" : null}
               />
               <Tool to="/projects" icon="folder" title="Projects" sub="Build something of your own" />
             </ul>

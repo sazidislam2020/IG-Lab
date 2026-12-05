@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { useTheme } from "../contexts/ThemeContext";
 import Icon from "../components/Icon";
+import { UpgradeCard } from "../components/FeatureGate";
 
 export default function LiveClassRoom() {
   const { classId } = useParams();
@@ -14,6 +15,7 @@ export default function LiveClassRoom() {
   const [cls, setCls] = useState(null);
   const [loading, setLoading] = useState(true);
   const [joined, setJoined] = useState(false);
+  const [limitMsg, setLimitMsg] = useState(""); // the plan's live-class limit stopped the join
   const [error, setError] = useState(null);
   const [attendees, setAttendees] = useState([]);
   const attendanceIdRef = useRef(null);
@@ -90,6 +92,11 @@ export default function LiveClassRoom() {
       .select()
       .single();
 
+    // The server refuses the join when the month's live classes are used up.
+    if (attErr && /upgrade:live_classes/.test(attErr.hint || "") || /Live classes to join more/.test(attErr?.message || "")) {
+      setLimitMsg(attErr.message);
+      return;
+    }
     if (attErr) console.error("Attendance error:", attErr);
     if (att) attendanceIdRef.current = att.id;
 
@@ -202,6 +209,12 @@ export default function LiveClassRoom() {
                 <span>{attendees.length} joined</span>
               </div>
             </div>
+
+            {limitMsg && (
+              <div style={{ marginTop: 20 }}>
+                <UpgradeCard feature="live_classes" compact title="You've used this month's free live class" message={limitMsg} />
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
               <button onClick={joinClass} style={S.joinBtn}>

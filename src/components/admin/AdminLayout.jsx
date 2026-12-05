@@ -19,6 +19,7 @@ const NAV = [
       { to: "/admin/users", label: "Users", icon: "users", superOnly: true },
       { to: "/admin/approvals", label: "Approvals", icon: "userCheck", superOnly: true, countKey: "pending" },
       { to: "/admin/payments", label: "Payments", icon: "wallet", countKey: "payments" },
+      { to: "/admin/subscriptions", label: "Subscriptions", icon: "award", superOnly: true },
     ],
   },
   {
@@ -58,6 +59,7 @@ const TEACHER_NAV = [
       { to: "/teacher/students", label: "Students", icon: "users" },
       { to: "/teacher/review", label: "Submissions", icon: "inbox", countKey: "review" },
       { to: "/classes", label: "Live classes", icon: "video" },
+      { to: "/school", label: "School seats", icon: "userCheck" },
     ],
   },
   {
@@ -96,7 +98,7 @@ const STUDENT_NAV = [
     items: [
       { to: "/leaderboard", label: "Leaderboard", icon: "award" },
       { to: "/profile", label: "Profile", icon: "user" },
-      { to: "/payment", label: "Plans and payments", icon: "wallet" },
+      { to: "/my-plan", label: "My plan", icon: "wallet" },
     ],
   },
 ];
@@ -108,7 +110,10 @@ const SHARED_TITLES = [
   { to: "/courses", label: "Courses" },
   { to: "/classes", label: "Live classes" },
   { to: "/projects", label: "Projects" },
-  { to: "/payment", label: "Plans and payments" },
+  { to: "/payment", label: "Payments" },
+  { to: "/my-plan", label: "My plan" },
+  { to: "/checkout", label: "Checkout" },
+  { to: "/school", label: "School seats" },
 ];
 
 function pageTitle(pathname, nav) {

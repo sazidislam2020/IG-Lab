@@ -11,8 +11,9 @@ import "../StudentPages.css";
 // review_payment_request() does the rest (plan or certificate, payments
 // row, audit log) and the student gets an email either way.
 
-const taka = (n) => `৳${Number(n).toLocaleString()}`;
-const itemLabel = (r) => (r.kind === "plan" ? `${r.plan_name} plan` : `Certificate, ${r.courses?.title || "course"}`);
+const taka = (n, cur = "BDT") => (cur === "USD" ? `$${Number(n).toLocaleString()}` : `৳${Number(n).toLocaleString()}`);
+const itemLabel = (r) =>
+  r.kind === "plan" ? `${r.plan_name} plan` : r.kind === "subscription" ? r.plan_name : `Certificate, ${r.courses?.title || "course"}`;
 
 export default function AdminPayments() {
   const [rows, setRows] = useState(null);
@@ -145,7 +146,7 @@ export default function AdminPayments() {
                         </div>
                       </td>
                       <td data-label="For">{itemLabel(r)}</td>
-                      <td data-label="Amount" className="adm-cell-right tv-num st-pay-amount-cell">{taka(r.amount)}</td>
+                      <td data-label="Amount" className="adm-cell-right tv-num st-pay-amount-cell">{taka(r.amount, r.currency)}</td>
                       <td data-label="Paid from" className="tv-num">
                         <div className="st-pay-payer">
                           <div>{r.payer_number}</div>
@@ -219,7 +220,7 @@ function Decide({ row, approve, onClose, onDone }) {
     if (err) return setError(err.message);
     onDone(
       approve
-        ? `Confirmed. ${row.kind === "plan" ? `${name} is on ${row.plan_name} now` : `${name}'s certificate is unlocked`}`
+        ? `Confirmed. ${row.kind === "certificate" ? `${name}'s certificate is unlocked` : `${name} has ${row.plan_name} now`}`
         : `Rejected. ${name} gets an email with your reason`
     );
   }
@@ -239,9 +240,11 @@ function Decide({ row, approve, onClose, onDone }) {
     >
       {approve ? (
         <p className="st-pay-dialog-text">
-          Only confirm if <strong>{taka(row.amount)}</strong> from <strong>{row.payer_number}</strong> with transaction ID{" "}
+          Only confirm if <strong>{taka(row.amount, row.currency)}</strong> from <strong>{row.payer_number}</strong> with transaction ID{" "}
           <strong className="st-pay-mono">{row.transaction_id}</strong> is in your {row.method} account.{" "}
-          {row.kind === "plan"
+          {row.kind === "subscription"
+            ? `${name} gets ${row.plan_name}. An upgrade starts right away; a renewal or a smaller plan starts when the current one ends.`
+            : row.kind === "plan"
             ? `${name} moves to the ${row.plan_name} plan right away; any current plan ends.`
             : `${name}'s certificate unlocks right away.`}
         </p>
