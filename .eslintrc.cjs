@@ -24,5 +24,8 @@ module.exports = {
     "react/prop-types": "off",
     // Unused vars are flagged but don't fail the build; hard errors do.
     "no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    // Plain apostrophes/quotes in JSX text render correctly in React 18;
+    // escaping them as &apos; only hurts readability.
+    "react/no-unescaped-entities": "off",
   },
 };

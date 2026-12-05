@@ -683,12 +683,12 @@ export default function Simulation() {
               const axis = robot.jointData[joint - 1]?.axis || "z";
               const t0 = Date.now();
               const dur = 300;
-              function step() {
+              const step = () => {
                 const t = Math.min((Date.now() - t0) / dur, 1);
                 const ease = t * (2 - t);
                 robot.joints[joint - 1].rotation[axis] = startRot[axis] + (targetRad - startRot[axis]) * ease;
                 if (t < 1) requestAnimationFrame(step); else resolve();
-              }
+              };
               step();
             } else {
               setTimeout(resolve, 300);

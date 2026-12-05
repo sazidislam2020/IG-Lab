@@ -1,0 +1,342 @@
+/* Site settings page. Builds on admin.css (adm-*) tokens and components. */
+
+.ss-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* ── Section list ────────────────────────────────────── */
+
+.ss-sections {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ss-section-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--adm-radius-sm);
+  background: transparent;
+  color: var(--txt-sec);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ss-section-btn:hover {
+  background: var(--surface);
+  color: var(--txt);
+}
+
+.ss-section-btn-active {
+  background: var(--surface);
+  color: var(--txt);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.ss-section-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ss-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ── Content ─────────────────────────────────────────── */
+
+.ss-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  min-width: 0;
+}
+
+.ss-panel-desc {
+  margin-top: 0;
+  text-align: right;
+}
+
+.ss-changed {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-link);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.ss-color {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ss-color-swatch {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--adm-radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.ss-color-hex {
+  max-width: 140px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.ss-color-hex[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* ── Managed lists (plans, logos) ────────────────────── */
+
+.ss-managed-body {
+  padding: 0;
+}
+
+.ss-rows {
+  list-style: none;
+}
+
+.ss-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+}
+
+.ss-row + .ss-row {
+  border-top: 1px solid var(--border);
+}
+
+.ss-row-off .ss-row-main,
+.ss-row-off .ss-logo,
+.ss-row-off .ss-plan-dot {
+  opacity: 0.5;
+}
+
+.ss-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ss-row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.ss-row-sub {
+  font-size: 13px;
+  color: var(--txt-dim);
+}
+
+.ss-row-sub s {
+  opacity: 0.7;
+}
+
+.ss-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-row-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.ss-plan-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.ss-logo {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--adm-radius-sm);
+  border: 1px solid var(--border);
+  background: #fff;
+}
+
+.ss-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.ss-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ss-add .adm-field + .adm-field {
+  margin-top: 0;
+}
+
+.ss-add > .adm-btn {
+  margin-top: 25px;
+}
+
+/* ── Plan dialog ─────────────────────────────────────── */
+
+.ss-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.ss-form-grid .adm-field + .adm-field {
+  margin-top: 0;
+}
+
+.ss-check-field {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 8px;
+}
+
+.ss-feature-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* ── Save bar ────────────────────────────────────────── */
+
+.ss-has-savebar {
+  padding-bottom: 72px;
+}
+
+.ss-savebar {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  left: calc(var(--adm-sidebar-w) + 24px);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 10px 10px 10px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.ss-savebar-text {
+  flex: 1;
+  font-weight: 600;
+}
+
+.ss-savebar-text::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: 1px;
+}
+
+/* ── Responsive ──────────────────────────────────────── */
+
+@media (max-width: 960px) {
+  .ss-savebar {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+  }
+}
+
+@media (max-width: 760px) {
+  .ss-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  /* Section list becomes a horizontal, scrollable tab row */
+  .ss-sections {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -16px;
+    padding: 0 16px 4px;
+  }
+
+  .ss-sections::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ss-section-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .ss-panel-desc {
+    display: none;
+  }
+
+  .ss-row {
+    flex-wrap: wrap;
+  }
+
+  .ss-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .ss-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ss-add > .adm-btn {
+    margin-top: 0;
+    justify-self: start;
+  }
+
+  .ss-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

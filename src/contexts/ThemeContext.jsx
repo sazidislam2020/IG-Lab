@@ -65,7 +65,9 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     try {
       localStorage.setItem("ignite-theme", theme);
-    } catch {}
+    } catch {
+      /* storage unavailable (private mode) — theme still applies this session */
+    }
     // Update body background
     document.body.style.background = themes[theme].bg;
     document.body.style.color = themes[theme].txt;

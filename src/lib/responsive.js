@@ -57,8 +57,11 @@ export const responsiveCSS = `
     touch-action: manipulation;
   }
   
-  /* Remove default styles on mobile inputs */
-  input, textarea, select {
+  /* Remove default iOS styling on text-like inputs only. Checkboxes, radios,
+     colour/range pickers and selects keep their native look — with
+     appearance:none they render invisible (checkboxes) or lose their arrow. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]):not([type="file"]),
+  textarea {
     -webkit-appearance: none;
     -moz-appearance: none;
     appearance: none;

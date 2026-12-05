@@ -1,512 +1,669 @@
-import { useState, useEffect, createContext, useContext } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
+import {
+  PageHeader,
+  Panel,
+  Button,
+  Badge,
+  EmptyState,
+  Skeleton,
+  Field,
+  Dialog,
+  useToast,
+} from "../components/admin/ui";
+import "./SiteSettings.css";
 
-const BASE = {
-  accent: "#FF6B2B",
-  accentDark: "#E85D1A",
-  green: "#4ADE80",
-  red: "#F87171",
-  gold: "#FACC15",
-  cyan: "#22D3EE",
-  fontDisplay: "'Space Grotesk', system-ui, sans-serif",
-  fontBody: "'Inter', system-ui, sans-serif",
-  fontMono: "'JetBrains Mono', monospace",
-  ease: "cubic-bezier(0.16, 1, 0.3, 1)",
-};
-
-function makeC(t) {
-  return { ...BASE, bg: t.bg, surface: t.surface, card: t.card, border: t.border, borderLight: t.borderLight, txt: t.txt, txtSec: t.txtSec, txtDim: t.txtDim };
-}
-
-// Internal theme context so all sub-components can access C
-const SettingsCtx = createContext(null);
-const useC = () => useContext(SettingsCtx);
-
-const categories = [
-  { key: "general", label: "General", icon: "\u2699" },
-  { key: "hero", label: "Hero Section", icon: "\uD83C\uDFAF" },
-  { key: "features", label: "Features", icon: "\u2726" },
-  { key: "how", label: "How It Works", icon: "\uD83D\uDCCB" },
-  { key: "pricing", label: "Pricing Plans", icon: "\uD83D\uDCB0" },
-  { key: "cta", label: "Call to Action", icon: "\uD83D\uDCE2" },
-  { key: "footer", label: "Footer", icon: "\uD83D\uDCC4" },
-  { key: "theme", label: "Theme / Colors", icon: "\uD83C\uDFA8" },
-  { key: "partners", label: "Partners Logos", icon: "\uD83D\uDC65" },
-  { key: "lab", label: "Robot Lab", icon: "\uD83E\uDD16" },
-  { key: "learn", label: "Learn Engine", icon: "\uD83E\uDDE0" },
+// Sections of the public site, in the order they appear on the landing page.
+// `managed` sections also have their own records (plans, partner logos) that
+// save immediately, separately from the text settings above them.
+const SECTIONS = [
+  { key: "general", label: "General", desc: "Site name and tagline used across the site." },
+  { key: "hero", label: "Hero", desc: "The first screen visitors see on the home page." },
+  { key: "partners", label: "Partner logos", desc: "Logos in the scrolling strip under the hero.", managed: "partners" },
+  { key: "features", label: "Features", desc: "The feature cards, their text and accent colours." },
+  { key: "how", label: "How it works", desc: "The three steps that explain how to get started." },
+  { key: "pricing", label: "Pricing", desc: "Pricing heading and the plans shown on the home and payment pages.", managed: "pricing" },
+  { key: "cta", label: "Call to action", desc: "The sign-up banner near the bottom of the page." },
+  { key: "footer", label: "Footer", desc: "Footer text and links." },
+  { key: "theme", label: "Colours", desc: "Brand colours used on the public site." },
+  { key: "lab", label: "Robot lab access", desc: "Who can open the 3D robot simulation." },
+  { key: "learn", label: "Learning engine access", desc: "Who can open the Learning Engine." },
 ];
 
-// ─── Input Components ───────────────────────────────────────────
-function Field({ label, description, children }) {
-  const C = useC();
-  return (
-    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 24px", display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <label style={{ fontFamily: C.fontDisplay, fontSize: 14, fontWeight: 600, color: C.txt }}>{label}</label>
-      </div>
-      {description && <p style={{ fontFamily: C.fontBody, fontSize: 12, color: C.txtDim }}>{description}</p>}
-      {children}
-    </div>
-  );
-}
+const SELECT_LABELS = {
+  free: "Free for all students",
+  paid: "Paid plan required",
+  restricted: "Teachers and admins only",
+};
 
-function TextInput({ value, onChange, mono }) {
-  const C = useC();
-  return (
-    <input type="text" value={value || ""} onChange={e => onChange(e.target.value)}
-      style={{ fontFamily: mono ? C.fontMono : C.fontBody, fontSize: 14, color: C.txt, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", outline: "none", width: "100%", transition: "border-color 0.2s" }}
-      onFocus={e => e.target.style.borderColor = C.accent} onBlur={e => e.target.style.borderColor = C.border} />
-  );
-}
-
-function Textarea({ value, onChange }) {
-  const C = useC();
-  return (
-    <textarea value={value || ""} onChange={e => onChange(e.target.value)} rows={3}
-      style={{ fontFamily: C.fontBody, fontSize: 14, color: C.txt, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", resize: "vertical", outline: "none", width: "100%", transition: "border-color 0.2s" }}
-      onFocus={e => e.target.style.borderColor = C.accent} onBlur={e => e.target.style.borderColor = C.border} />
-  );
-}
-
-function SelectInput({ value, onChange, options }) {
-  const C = useC();
-  const opts = (options || "").split("|").filter(Boolean);
-  const pretty = { free: "Free for all students", paid: "Paid (subscription required)", restricted: "Restricted (teachers & admins only)" };
-  return (
-    <select value={value || ""} onChange={e => onChange(e.target.value)}
-      style={{ fontFamily: C.fontBody, fontSize: 14, color: C.txt, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", outline: "none", cursor: "pointer" }}>
-      {opts.map(o => (
-        <option key={o} value={o} style={{ color: "#111" }}>{pretty[o] || o}</option>
-      ))}
-    </select>
-  );
-}
-
-function ColorInput({ value, onChange }) {
-  const C = useC();
-  return (
-    <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-      <input type="color" value={value || "#000000"} onChange={e => onChange(e.target.value)}
-        style={{ width: 40, height: 40, borderRadius: 8, border: `1px solid ${C.border}`, cursor: "pointer", background: "none" }} />
-      <input type="text" value={value || ""} onChange={e => onChange(e.target.value)}
-        style={{ fontFamily: C.fontMono, fontSize: 13, color: C.txt, background: C.card, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 14px", width: 120, outline: "none" }}
-        onFocus={e => e.target.style.borderColor = C.accent} onBlur={e => e.target.style.borderColor = C.border} />
-    </div>
-  );
-}
-
-function SmallBtn({ children, style: override, ...props }) {
-  const C = useC();
-  const base = { width: 28, height: 28, borderRadius: 6, background: C.card, border: `1px solid ${C.border}`, color: C.txtSec, fontSize: 11, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
-  return <button style={{ ...base, ...override }} {...props}>{children}</button>;
-}
-
-// ─── Partners Manager ────────────────────────────────────────────
-function PartnersManager({ onMessage }) {
-  const C = useC();
-  const [partners, setPartners] = useState([]);
-  const [newName, setNewName] = useState("");
-  const [newUrl, setNewUrl] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => { fetchPartners(); }, []);
-
-  async function fetchPartners() {
-    setLoading(true);
-    const { data } = await supabase.from("site_partners").select("*").order("sort_order");
-    if (data) setPartners(data);
-    setLoading(false);
-  }
-
-  async function handleAdd() {
-    if (!newName.trim() || !newUrl.trim()) return;
-    setSaving(true);
-    const { error } = await supabase.from("site_partners").insert({
-      name: newName.trim(), image_url: newUrl.trim(), sort_order: partners.length + 1, is_active: true,
-    });
-    if (error) onMessage({ type: "error", text: error.message });
-    else { onMessage({ type: "success", text: "Partner added" }); setNewName(""); setNewUrl(""); fetchPartners(); }
-    setSaving(false);
-  }
-
-  async function handleMove(id, dir) {
-    const idx = partners.findIndex(p => p.id === id);
-    const other = dir === -1 ? idx - 1 : idx + 1;
-    if (other < 0 || other >= partners.length) return;
-    const a = partners[idx], b = partners[other];
-    await supabase.from("site_partners").update({ sort_order: b.sort_order }).eq("id", a.id);
-    await supabase.from("site_partners").update({ sort_order: a.sort_order }).eq("id", b.id);
-    fetchPartners();
-  }
-
-  async function handleToggleActive(id, current) {
-    await supabase.from("site_partners").update({ is_active: !current }).eq("id", id);
-    fetchPartners();
-  }
-
-  async function handleDelete(id) {
-    if (!confirm("Delete this partner?")) return;
-    await supabase.from("site_partners").delete().eq("id", id);
-    onMessage({ type: "success", text: "Partner deleted" });
-    fetchPartners();
-  }
-
-  function getThumb(url) {
-    const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    if (match) return `https://drive.google.com/thumbnail?id=${match[1]}&sz=w120`;
-    return url;
-  }
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      {/* Add form */}
-      <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: "20px 24px" }}>
-        <h3 style={{ fontFamily: C.fontDisplay, fontSize: 15, fontWeight: 600, color: C.txt, marginBottom: 16 }}>Add Partner Logo</h3>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 180 }}>
-            <label style={{ fontFamily: C.fontBody, fontSize: 12, color: C.txtDim, marginBottom: 4, display: "block" }}>Partner Name</label>
-            <TextInput value={newName} onChange={setNewName} />
-          </div>
-          <div style={{ flex: 2, minWidth: 250 }}>
-            <label style={{ fontFamily: C.fontBody, fontSize: 12, color: C.txtDim, marginBottom: 4, display: "block" }}>Logo URL (Google Drive link or direct image URL)</label>
-            <TextInput value={newUrl} onChange={setNewUrl} />
-          </div>
-          <button onClick={handleAdd} disabled={saving || !newName.trim() || !newUrl.trim()}
-            style={{ fontFamily: C.fontBody, fontSize: 13, fontWeight: 600, color: "#fff", background: C.accent, padding: "10px 20px", borderRadius: 8, border: "none", cursor: "pointer", whiteSpace: "nowrap", opacity: saving || !newName.trim() || !newUrl.trim() ? 0.5 : 1 }}>
-            {saving ? "Adding..." : "Add Partner"}
-          </button>
-        </div>
-        <p style={{ fontFamily: C.fontBody, fontSize: 11, color: C.txtDim, marginTop: 8 }}>
-          Google Drive: Share file → "Anyone with link" → paste URL. Auto-converts to thumbnail.
-        </p>
-      </div>
-
-      {/* Partner list */}
-      <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, overflow: "hidden" }}>
-        <div style={{ padding: "16px 24px", borderBottom: `1px solid ${C.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h3 style={{ fontFamily: C.fontDisplay, fontSize: 15, fontWeight: 600, color: C.txt }}>Current Partners ({partners.length})</h3>
-        </div>
-        {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.txtDim }}>Loading...</div>
-        ) : partners.length === 0 ? (
-          <div style={{ padding: 40, textAlign: "center", color: C.txtDim }}>No partners yet. Add one above.</div>
-        ) : (
-          <div>
-            {partners.map((p, i) => (
-              <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 16, padding: "12px 24px", borderBottom: i < partners.length - 1 ? `1px solid ${C.border}` : "none", opacity: p.is_active ? 1 : 0.4, transition: "opacity 0.2s" }}>
-                <div style={{ width: 32, height: 32, borderRadius: 6, background: C.card, border: `1px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
-                  <img src={getThumb(p.image_url)} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "contain" }} onError={e => { e.target.style.display = "none"; e.target.nextSibling.style.display = "block"; }} />
-                  <span style={{ display: "none", fontSize: 11, color: C.txtDim, fontFamily: C.fontMono }}>{p.name[0]}</span>
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontFamily: C.fontBody, fontSize: 14, fontWeight: 500, color: C.txt }}>{p.name}</div>
-                  <div style={{ fontFamily: C.fontMono, fontSize: 11, color: C.txtDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.image_url}</div>
-                </div>
-                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                  <SmallBtn onClick={() => handleMove(p.id, -1)} title="Move up">{"\u25B2"}</SmallBtn>
-                  <SmallBtn onClick={() => handleMove(p.id, 1)} title="Move down">{"\u25BC"}</SmallBtn>
-                  <SmallBtn onClick={() => handleToggleActive(p.id, p.is_active)} style={{ color: p.is_active ? C.green : C.txtDim }}>{p.is_active ? "ON" : "OFF"}</SmallBtn>
-                  <SmallBtn onClick={() => handleDelete(p.id)} style={{ color: C.red }}>{"\u2715"}</SmallBtn>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── Pricing Manager ─────────────────────────────────────────────
-function PricingManager({ onMessage }) {
-  const C = useC();
-  const [plans, setPlans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [editingPlan, setEditingPlan] = useState(null);
-  const [newPlan, setNewPlan] = useState(null);
-
-  useEffect(() => { fetchPlans(); }, []);
-
-  async function fetchPlans() {
-    setLoading(true);
-    const { data } = await supabase.from("site_pricing_plans").select("*").order("sort_order");
-    if (data) setPlans(data);
-    setLoading(false);
-  }
-
-  function openNew() {
-    setNewPlan({
-      name: "", price: "", discount_price: "", period: "/month",
-      features: [""], accent_color: C.txtSec, is_popular: false, sort_order: plans.length + 1,
-    });
-  }
-
-  async function handleSavePlan(plan) {
-    setSaving(true);
-    const features = plan.features.filter(f => f.trim());
-    if (plan.id) {
-      const { error } = await supabase.from("site_pricing_plans").update({
-        name: plan.name, price: plan.price, discount_price: plan.discount_price || null,
-        period: plan.period, features: JSON.stringify(features),
-        accent_color: plan.accent_color, is_popular: plan.is_popular, sort_order: plan.sort_order,
-      }).eq("id", plan.id);
-      if (error) onMessage({ type: "error", text: error.message });
-      else onMessage({ type: "success", text: "Plan updated" });
-    } else {
-      const { error } = await supabase.from("site_pricing_plans").insert({
-        name: plan.name, price: plan.price, discount_price: plan.discount_price || null,
-        period: plan.period, features: JSON.stringify(features),
-        accent_color: plan.accent_color, is_popular: plan.is_popular, sort_order: plan.sort_order,
-      });
-      if (error) onMessage({ type: "error", text: error.message });
-      else onMessage({ type: "success", text: "Plan created" });
-    }
-    setEditingPlan(null);
-    setNewPlan(null);
-    fetchPlans();
-    setSaving(false);
-  }
-
-  async function handleDeletePlan(id) {
-    if (!confirm("Delete this pricing plan?")) return;
-    setSaving(true);
-    await supabase.from("site_pricing_plans").delete().eq("id", id);
-    onMessage({ type: "success", text: "Plan deleted" });
-    fetchPlans();
-    setSaving(false);
-  }
-
-  function PlanForm({ plan, onSave, onCancel }) {
-    const [local, setLocal] = useState({ ...plan });
-
-    function updateFeature(i, val) {
-      const features = [...local.features];
-      features[i] = val;
-      setLocal({ ...local, features });
-    }
-    function addFeature() { setLocal({ ...local, features: [...local.features, ""] }); }
-    function removeFeature(i) { setLocal({ ...local, features: local.features.filter((_, j) => j !== i) }); }
-
-    const labelStyle = { fontFamily: C.fontBody, fontSize: 12, color: C.txtDim, marginBottom: 4, display: "block" };
-
-    return (
-      <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-          <div>
-            <label style={labelStyle}>Plan Name</label>
-            <TextInput value={local.name} onChange={v => setLocal({ ...local, name: v })} />
-          </div>
-          <div>
-            <label style={labelStyle}>Price</label>
-            <TextInput value={local.price} onChange={v => setLocal({ ...local, price: v })} />
-          </div>
-          <div>
-            <label style={labelStyle}>Discount Price (optional)</label>
-            <TextInput value={local.discount_price || ""} onChange={v => setLocal({ ...local, discount_price: v })} />
-          </div>
-          <div>
-            <label style={labelStyle}>Period</label>
-            <TextInput value={local.period} onChange={v => setLocal({ ...local, period: v })} />
-          </div>
-          <div>
-            <label style={labelStyle}>Accent Color</label>
-            <ColorInput value={local.accent_color} onChange={v => setLocal({ ...local, accent_color: v })} />
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, paddingTop: 20 }}>
-            <input type="checkbox" checked={local.is_popular} onChange={e => setLocal({ ...local, is_popular: e.target.checked })} />
-            <label style={{ fontFamily: C.fontBody, fontSize: 13, color: C.txt }}>Most Popular</label>
-          </div>
-        </div>
-        <div>
-          <label style={labelStyle}>Features</label>
-          {local.features.map((f, i) => (
-            <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              <TextInput value={f} onChange={v => updateFeature(i, v)} />
-              <SmallBtn onClick={() => removeFeature(i)} style={{ color: C.red, flexShrink: 0 }}>{"\u2715"}</SmallBtn>
-            </div>
-          ))}
-          <button onClick={addFeature} style={{ fontFamily: C.fontBody, fontSize: 12, color: C.accent, background: "none", border: `1px dashed ${C.border}`, borderRadius: 6, padding: "6px 12px", cursor: "pointer" }}>+ Add Feature</button>
-        </div>
-        <div style={{ display: "flex", gap: 12 }}>
-          <button onClick={() => onSave(local)} disabled={saving} style={{ fontFamily: C.fontBody, fontSize: 13, fontWeight: 600, color: "#fff", background: C.accent, padding: "10px 20px", borderRadius: 8, border: "none", cursor: "pointer", opacity: saving ? 0.5 : 1 }}>
-            {saving ? "Saving..." : plan.id ? "Update Plan" : "Create Plan"}
-          </button>
-          <button onClick={onCancel} style={{ fontFamily: C.fontBody, fontSize: 13, color: C.txtSec, background: "none", border: `1px solid ${C.border}`, padding: "10px 20px", borderRadius: 8, cursor: "pointer" }}>Cancel</button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h3 style={{ fontFamily: C.fontDisplay, fontSize: 18, fontWeight: 600, color: C.txt }}>Pricing Plans ({plans.length})</h3>
-        {!newPlan && !editingPlan && (
-          <button onClick={openNew} style={{ fontFamily: C.fontBody, fontSize: 13, fontWeight: 600, color: "#fff", background: C.accent, padding: "10px 20px", borderRadius: 8, border: "none", cursor: "pointer" }}>+ New Plan</button>
-        )}
-      </div>
-
-      {newPlan && <PlanForm plan={newPlan} onSave={handleSavePlan} onCancel={() => setNewPlan(null)} />}
-      {editingPlan && <PlanForm plan={editingPlan} onSave={handleSavePlan} onCancel={() => setEditingPlan(null)} />}
-
-      {loading ? (
-        <div style={{ textAlign: "center", padding: 60, color: C.txtDim }}>Loading...</div>
-      ) : plans.length === 0 ? (
-        <div style={{ textAlign: "center", padding: 60, color: C.txtDim }}>No pricing plans yet. Create one above.</div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {plans.map(p => (
-            <div key={p.id} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: "16px 20px", display: "flex", alignItems: "center", gap: 16, opacity: p.is_active ? 1 : 0.5 }}>
-              <div style={{ width: 8, height: 8, borderRadius: "50%", background: p.accent_color || C.accent, flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontFamily: C.fontDisplay, fontSize: 14, fontWeight: 600, color: C.txt }}>{p.name}</div>
-                <div style={{ fontFamily: C.fontMono, fontSize: 12, color: C.txtDim }}>
-                  {p.price} {p.period} {p.is_popular && "• Popular"} {p.discount_price && ` (was ${p.discount_price})`}
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-                <button onClick={() => setEditingPlan(p)} style={{ fontFamily: C.fontBody, fontSize: 12, color: C.accent, background: "none", border: `1px solid ${C.accent}40`, padding: "6px 14px", borderRadius: 6, cursor: "pointer" }}>Edit</button>
-                <button onClick={() => handleDeletePlan(p.id)} style={{ fontFamily: C.fontBody, fontSize: 12, color: C.red, background: "none", border: `1px solid ${C.red}40`, padding: "6px 14px", borderRadius: 6, cursor: "pointer" }}>Delete</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Main SiteSettings Component ─────────────────────────────────
 export default function SiteSettings() {
-  const { profile, isAdmin, isSuperAdmin } = useAuth();
-  const { toggleTheme, isDark, colors: t } = useTheme();
-  const C = makeC(t);
   const [settings, setSettings] = useState([]);
+  const [saved, setSaved] = useState({}); // key -> value as stored
+  const [values, setValues] = useState({}); // key -> value being edited
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [activeCategory, setActiveCategory] = useState("general");
-  const [message, setMessage] = useState(null);
-  const [editedValues, setEditedValues] = useState({});
+  const [active, setActive] = useState("general");
+  const [toast, showToast] = useToast();
 
-  const canEdit = isAdmin || isSuperAdmin;
-
-  useEffect(() => { if (canEdit) fetchSettings(); }, [canEdit]);
-
-  async function fetchSettings() {
+  const fetchSettings = useCallback(async () => {
     setLoading(true);
     const { data, error } = await supabase.from("site_settings").select("*").order("sort_order");
-    if (!error && data) {
-      setSettings(data);
+    if (error) {
+      setLoadError(error.message);
+    } else {
+      setLoadError("");
       const vals = {};
-      data.forEach(s => { vals[s.setting_key] = s.setting_value || ""; });
-      setEditedValues(vals);
+      (data || []).forEach((s) => {
+        vals[s.setting_key] = s.setting_value || "";
+      });
+      setSettings(data || []);
+      setSaved(vals);
+      setValues(vals);
     }
     setLoading(false);
-  }
+  }, []);
 
-  function handleChange(key, value) {
-    setEditedValues(prev => ({ ...prev, [key]: value }));
-  }
+  useEffect(() => {
+    fetchSettings();
+  }, [fetchSettings]);
+
+  const dirtyKeys = useMemo(
+    () => Object.keys(values).filter((k) => values[k] !== saved[k]),
+    [values, saved]
+  );
+  const dirtySections = useMemo(() => {
+    const set = new Set();
+    for (const s of settings) if (dirtyKeys.includes(s.setting_key)) set.add(s.category);
+    return set;
+  }, [settings, dirtyKeys]);
+
+  // Warn before closing the tab with unsaved edits.
+  useEffect(() => {
+    if (dirtyKeys.length === 0) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirtyKeys.length]);
 
   async function handleSave() {
     setSaving(true);
-    const entries = Object.entries(editedValues);
+    const keys = [...dirtyKeys];
     const results = await Promise.all(
-      entries.map(([key, value]) =>
-        supabase.from("site_settings").update({ setting_value: value }).eq("setting_key", key)
+      keys.map((key) =>
+        supabase.from("site_settings").update({ setting_value: values[key] }).eq("setting_key", key).select("setting_key")
       )
     );
-    // Surface failures instead of always claiming success (e.g. RLS denial
-    // or a key that no longer exists).
-    const failed = results
-      .map((res, i) => ({ key: entries[i][0], error: res.error }))
-      .filter((x) => x.error);
-    if (failed.length) {
-      setMessage({
-        type: "error",
-        text: `Could not save ${failed.length} of ${entries.length} setting(s): ${failed[0].error.message}`,
+    const ok = [];
+    const failed = [];
+    results.forEach((res, i) => {
+      // An update that RLS silently blocks returns no error and no rows.
+      if (res.error || !res.data?.length) failed.push({ key: keys[i], error: res.error });
+      else ok.push(keys[i]);
+    });
+    setSaved((prev) => {
+      const next = { ...prev };
+      ok.forEach((k) => {
+        next[k] = values[k];
       });
-    } else {
-      setMessage({ type: "success", text: "Settings saved!" });
-    }
+      return next;
+    });
     setSaving(false);
-    setTimeout(() => setMessage(null), 4000);
+    if (failed.length) {
+      showToast(
+        `${failed.length} of ${keys.length} changes didn't save${failed[0].error ? `: ${failed[0].error.message}` : " (permission denied)"}`,
+        "error"
+      );
+    } else {
+      showToast(keys.length === 1 ? "Change saved" : `${keys.length} changes saved`);
+    }
   }
 
-  const filteredSettings = settings.filter(s => s.category === activeCategory);
+  function discard() {
+    setValues(saved);
+  }
+
+  const section = SECTIONS.find((s) => s.key === active) || SECTIONS[0];
+  const sectionSettings = settings.filter((s) => s.category === active);
 
   return (
-    <SettingsCtx.Provider value={C}>
-      <div className="admin-page" style={{ minHeight: "100vh", background: C.bg, color: C.txt, fontFamily: C.fontBody }}>
-        {/* Header */}
-        <div style={{ borderBottom: `1px solid ${C.border}`, padding: "12px 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, background: C.bg, position: "sticky", top: 60, zIndex: 20 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <h1 style={{ fontFamily: C.fontDisplay, fontSize: 18, fontWeight: 700 }}>Site Settings</h1>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {canEdit && (
-              <button onClick={handleSave} disabled={saving} style={{ fontFamily: C.fontBody, fontSize: 13, fontWeight: 600, color: "#fff", background: C.accent, padding: "8px 20px", borderRadius: 8, border: "none", cursor: "pointer", opacity: saving ? 0.5 : 1 }}>
-                {saving ? "Saving..." : "Save Changes"}
-              </button>
-            )}
-          </div>
-        </div>
+    <div className={dirtyKeys.length ? "ss-has-savebar" : undefined}>
+      <PageHeader
+        title="Site settings"
+        description="Edit the text, colours, plans and access rules visitors see on the public site."
+      />
 
-        {message && (
-          <div style={{ padding: "12px 32px", background: message.type === "error" ? "rgba(248,113,113,0.1)" : "rgba(74,222,128,0.1)", color: message.type === "error" ? C.red : C.green, borderBottom: `1px solid ${message.type === "error" ? C.red : C.green}20` }}>
-            {message.text}
-          </div>
-        )}
+      <div className="ss-layout">
+        <nav className="ss-sections" aria-label="Settings sections">
+          {SECTIONS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              className={`ss-section-btn${s.key === active ? " ss-section-btn-active" : ""}`}
+              aria-current={s.key === active ? "true" : undefined}
+              onClick={() => setActive(s.key)}
+            >
+              {s.label}
+              {dirtySections.has(s.key) && <span className="ss-dot" aria-label="unsaved changes" />}
+            </button>
+          ))}
+        </nav>
 
-        <div style={{ display: "flex", maxWidth: 1200, margin: "0 auto", padding: "32px" }}>
-          {/* Sidebar */}
-          <div style={{ width: 220, flexShrink: 0, marginRight: 32 }}>
-            {categories.map(cat => (
-              <button key={cat.key} onClick={() => setActiveCategory(cat.key)}
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "10px 16px", borderRadius: 8, border: "none", background: activeCategory === cat.key ? `${C.accent}15` : "transparent", color: activeCategory === cat.key ? C.accent : C.txtSec, fontFamily: C.fontBody, fontSize: 13, cursor: "pointer", textAlign: "left", marginBottom: 2, transition: "all 0.2s" }}>
-                <span>{cat.icon}</span>
-                <span>{cat.label}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Content */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {activeCategory === "partners" ? (
-              <PartnersManager onMessage={setMessage} />
-            ) : activeCategory === "pricing" ? (
-              <PricingManager onMessage={setMessage} />
+        <div className="ss-content">
+          <Panel title={section.label} action={<span className="adm-help ss-panel-desc">{section.desc}</span>}>
+            {loadError ? (
+              <EmptyState title="Settings didn't load" action={<Button onClick={fetchSettings}>Try again</Button>}>
+                {loadError}
+              </EmptyState>
             ) : loading ? (
-              <div style={{ textAlign: "center", padding: 60, color: C.txtDim }}>Loading...</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                {filteredSettings.map(setting => (
-                  <Field key={setting.id} label={setting.label} description={setting.description}>
-                    {setting.setting_type === "textarea" ? <Textarea value={editedValues[setting.setting_key] || ""} onChange={v => handleChange(setting.setting_key, v)} />
-                      : setting.setting_type === "color" ? <ColorInput value={editedValues[setting.setting_key] || ""} onChange={v => handleChange(setting.setting_key, v)} />
-                      : setting.setting_type === "select" ? <SelectInput value={editedValues[setting.setting_key] || ""} onChange={v => handleChange(setting.setting_key, v)} options={setting.setting_options} />
-                      : <TextInput value={editedValues[setting.setting_key] || ""} onChange={v => handleChange(setting.setting_key, v)} />}
-                  </Field>
-                ))}
-                {filteredSettings.length === 0 && <div style={{ textAlign: "center", padding: 60, color: C.txtDim }}>No settings here.</div>}
+              <div style={{ display: "grid", gap: 16 }}>
+                <Skeleton height={16} width="30%" />
+                <Skeleton height={36} />
+                <Skeleton height={16} width="40%" />
+                <Skeleton height={36} />
               </div>
+            ) : sectionSettings.length === 0 && !section.managed ? (
+              <EmptyState title="Nothing to edit here yet" />
+            ) : sectionSettings.length === 0 ? (
+              <p className="adm-help" style={{ marginTop: 0 }}>
+                Everything in this section is managed below.
+              </p>
+            ) : (
+              sectionSettings.map((s) => (
+                <SettingField
+                  key={s.id}
+                  setting={s}
+                  value={values[s.setting_key] ?? ""}
+                  changed={values[s.setting_key] !== saved[s.setting_key]}
+                  onChange={(v) => setValues((prev) => ({ ...prev, [s.setting_key]: v }))}
+                />
+              ))
             )}
-          </div>
+          </Panel>
+
+          {section.managed === "pricing" && <PlansManager showToast={showToast} />}
+          {section.managed === "partners" && <PartnersManager showToast={showToast} />}
         </div>
       </div>
 
-      <style>{`
-        @media (max-width: 768px) {
-          .admin-page > div:first-child { padding: 12px 16px !important; }
-          .admin-page main { padding: 20px 16px !important; }
-          .admin-page .grid { grid-template-columns: 1fr !important; }
+      {dirtyKeys.length > 0 && (
+        <div className="ss-savebar" role="region" aria-label="Unsaved changes">
+          <span className="ss-savebar-text">
+            {dirtyKeys.length === 1 ? "1 unsaved change" : `${dirtyKeys.length} unsaved changes`}
+          </span>
+          <Button variant="ghost" onClick={discard} disabled={saving}>
+            Discard
+          </Button>
+          <Button variant="primary" onClick={handleSave} disabled={saving}>
+            {saving ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
+      )}
+
+      {toast}
+    </div>
+  );
+}
+
+function SettingField({ setting, value, changed, onChange }) {
+  const label = (
+    <>
+      {setting.label}
+      {changed && <span className="ss-changed">Edited</span>}
+    </>
+  );
+  return (
+    <Field label={label} help={setting.description}>
+      {(id) => {
+        switch (setting.setting_type) {
+          case "textarea":
+            return <textarea id={id} className="adm-textarea" rows={3} value={value} onChange={(e) => onChange(e.target.value)} />;
+          case "color":
+            return <ColorField id={id} value={value} onChange={onChange} />;
+          case "select": {
+            const opts = (setting.setting_options || "").split("|").filter(Boolean);
+            return (
+              <select id={id} className="adm-select" value={value} onChange={(e) => onChange(e.target.value)}>
+                {opts.map((o) => (
+                  <option key={o} value={o}>
+                    {SELECT_LABELS[o] || o}
+                  </option>
+                ))}
+              </select>
+            );
+          }
+          default:
+            return <input id={id} className="adm-input" value={value} onChange={(e) => onChange(e.target.value)} />;
         }
-      `}</style>
-    </SettingsCtx.Provider>
+      }}
+    </Field>
+  );
+}
+
+function ColorField({ id, value, onChange }) {
+  const valid = /^#[0-9a-fA-F]{6}$/.test(value);
+  return (
+    <div className="ss-color">
+      <input
+        type="color"
+        className="ss-color-swatch"
+        value={valid ? value : "#000000"}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label="Pick colour"
+      />
+      <input
+        id={id}
+        className="adm-input ss-color-hex"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="#FF6B2B"
+        aria-invalid={!valid && value !== ""}
+      />
+    </div>
+  );
+}
+
+// ─── Pricing plans ─────────────────────────────────────────────────
+
+function parseFeatures(f) {
+  if (Array.isArray(f)) return f;
+  if (typeof f === "string") {
+    try {
+      const v = JSON.parse(f);
+      return Array.isArray(v) ? v : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+  return [];
+}
+
+function PlansManager({ showToast }) {
+  const [plans, setPlans] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(null); // plan object (new plans have no id)
+  const [deleting, setDeleting] = useState(null);
+
+  const fetchPlans = useCallback(async () => {
+    const { data, error } = await supabase.from("site_pricing_plans").select("*").order("sort_order");
+    if (error) showToast(`Plans didn't load: ${error.message}`, "error");
+    setPlans(data || []);
+    setLoading(false);
+  }, [showToast]);
+
+  useEffect(() => {
+    fetchPlans();
+  }, [fetchPlans]);
+
+  async function toggleActive(p) {
+    const { error } = await supabase.from("site_pricing_plans").update({ is_active: !p.is_active }).eq("id", p.id);
+    if (error) return showToast(`Not changed: ${error.message}`, "error");
+    showToast(p.is_active ? `${p.name} hidden from the site` : `${p.name} shown on the site`);
+    fetchPlans();
+  }
+
+  async function confirmDelete() {
+    const { error } = await supabase.from("site_pricing_plans").delete().eq("id", deleting.id);
+    if (error) return showToast(`Not deleted: ${error.message}`, "error");
+    showToast(`${deleting.name} deleted`);
+    setDeleting(null);
+    fetchPlans();
+  }
+
+  const closeEditor = useCallback(() => setEditing(null), []);
+  const closeDelete = useCallback(() => setDeleting(null), []);
+
+  return (
+    <Panel
+      title="Plans"
+      className="ss-managed"
+      bodyClassName="ss-managed-body"
+      action={
+        <Button
+          variant="primary"
+          onClick={() =>
+            setEditing({
+              name: "",
+              price: "",
+              discount_price: "",
+              period: "/month",
+              features: [""],
+              accent_color: "#A1A1AA",
+              is_popular: false,
+              is_active: true,
+              sort_order: plans.length + 1,
+            })
+          }
+        >
+          Add plan
+        </Button>
+      }
+    >
+      {loading ? (
+        <div style={{ padding: 18 }}>
+          <Skeleton height={40} />
+        </div>
+      ) : plans.length === 0 ? (
+        <EmptyState title="No plans yet">Add a plan to show pricing on the home page.</EmptyState>
+      ) : (
+        <ul className="ss-rows">
+          {plans.map((p) => (
+            <li key={p.id} className={`ss-row${p.is_active ? "" : " ss-row-off"}`}>
+              <span className="ss-plan-dot" style={{ background: p.accent_color }} aria-hidden="true" />
+              <div className="ss-row-main">
+                <div className="ss-row-title">
+                  {p.name}
+                  {p.is_popular && <Badge tone="warn">Most popular</Badge>}
+                  {!p.is_active && <Badge>Hidden</Badge>}
+                </div>
+                <div className="ss-row-sub">
+                  {p.discount_price ? (
+                    <>
+                      {p.discount_price} <s>{p.price}</s>
+                    </>
+                  ) : (
+                    p.price
+                  )}{" "}
+                  {p.period} — {parseFeatures(p.features).length} features
+                </div>
+              </div>
+              <div className="ss-row-actions">
+                <Button variant="ghost" onClick={() => toggleActive(p)}>
+                  {p.is_active ? "Hide" : "Show"}
+                </Button>
+                <Button onClick={() => setEditing({ ...p, features: parseFeatures(p.features) })}>Edit</Button>
+                <Button variant="danger" onClick={() => setDeleting(p)}>
+                  Delete
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {editing && (
+        <PlanDialog
+          plan={editing}
+          onClose={closeEditor}
+          onSaved={(msg) => {
+            setEditing(null);
+            showToast(msg);
+            fetchPlans();
+          }}
+          onError={(msg) => showToast(msg, "error")}
+        />
+      )}
+
+      {deleting && (
+        <Dialog
+          title={`Delete ${deleting.name}?`}
+          onClose={closeDelete}
+          footer={
+            <>
+              <Button onClick={closeDelete}>Cancel</Button>
+              <Button variant="danger" onClick={confirmDelete}>
+                Delete plan
+              </Button>
+            </>
+          }
+        >
+          <p>
+            It disappears from the home and payment pages. Existing subscribers keep their plan. To take it off the
+            site temporarily, use Hide instead.
+          </p>
+        </Dialog>
+      )}
+    </Panel>
+  );
+}
+
+function PlanDialog({ plan, onClose, onSaved, onError }) {
+  const [p, setP] = useState(() => ({ ...plan, features: plan.features.length ? plan.features : [""] }));
+  const [saving, setSaving] = useState(false);
+  const set = (patch) => setP((prev) => ({ ...prev, ...patch }));
+
+  async function save() {
+    if (!p.name.trim() || !p.price.trim()) return onError("A plan needs a name and a price.");
+    setSaving(true);
+    const row = {
+      name: p.name.trim(),
+      price: p.price.trim(),
+      discount_price: p.discount_price?.trim() || null,
+      period: p.period.trim(),
+      // Store a real JSON array: the payment page maps over it directly.
+      features: p.features.map((f) => f.trim()).filter(Boolean),
+      accent_color: p.accent_color,
+      is_popular: p.is_popular,
+      sort_order: p.sort_order,
+    };
+    const { error } = p.id
+      ? await supabase.from("site_pricing_plans").update(row).eq("id", p.id)
+      : await supabase.from("site_pricing_plans").insert({ ...row, is_active: true });
+    setSaving(false);
+    if (error) return onError(`Plan not saved: ${error.message}`);
+    onSaved(p.id ? `${row.name} updated` : `${row.name} added`);
+  }
+
+  return (
+    <Dialog
+      title={p.id ? `Edit ${plan.name}` : "Add plan"}
+      onClose={onClose}
+      width={560}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={save} disabled={saving}>
+            {saving ? "Saving…" : p.id ? "Save plan" : "Add plan"}
+          </Button>
+        </>
+      }
+    >
+      <div className="ss-form-grid">
+        <Field label="Name">
+          {(id) => <input id={id} className="adm-input" value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="Builder" />}
+        </Field>
+        <Field label="Period">
+          {(id) => <input id={id} className="adm-input" value={p.period} onChange={(e) => set({ period: e.target.value })} placeholder="/month" />}
+        </Field>
+        <Field label="Price">
+          {(id) => <input id={id} className="adm-input" value={p.price} onChange={(e) => set({ price: e.target.value })} placeholder="৳500" />}
+        </Field>
+        <Field label="Sale price" help="Optional. The regular price is shown crossed out.">
+          {(id) => (
+            <input
+              id={id}
+              className="adm-input"
+              value={p.discount_price || ""}
+              onChange={(e) => set({ discount_price: e.target.value })}
+              placeholder="৳400"
+            />
+          )}
+        </Field>
+        <Field label="Accent colour">{(id) => <ColorField id={id} value={p.accent_color} onChange={(v) => set({ accent_color: v })} />}</Field>
+        <div className="adm-field ss-check-field">
+          <label className="adm-check">
+            <input type="checkbox" checked={p.is_popular} onChange={(e) => set({ is_popular: e.target.checked })} />
+            Mark as most popular
+          </label>
+        </div>
+      </div>
+
+      <div className="adm-field">
+        <div className="adm-label">Features</div>
+        {p.features.map((f, i) => (
+          <div key={i} className="ss-feature-row">
+            <input
+              className="adm-input"
+              value={f}
+              aria-label={`Feature ${i + 1}`}
+              onChange={(e) => set({ features: p.features.map((x, j) => (j === i ? e.target.value : x)) })}
+              placeholder="e.g. Unlimited sandbox runs"
+            />
+            <Button
+              variant="ghost"
+              aria-label={`Remove feature ${i + 1}`}
+              onClick={() => set({ features: p.features.filter((_, j) => j !== i) })}
+              disabled={p.features.length === 1}
+            >
+              Remove
+            </Button>
+          </div>
+        ))}
+        <Button variant="ghost" onClick={() => set({ features: [...p.features, ""] })}>
+          Add feature
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+// ─── Partner logos ─────────────────────────────────────────────────
+
+function thumbUrl(url) {
+  const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  return match ? `https://drive.google.com/thumbnail?id=${match[1]}&sz=w120` : url;
+}
+
+function PartnersManager({ showToast }) {
+  const [partners, setPartners] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+
+  const fetchPartners = useCallback(async () => {
+    const { data, error } = await supabase.from("site_partners").select("*").order("sort_order");
+    if (error) showToast(`Logos didn't load: ${error.message}`, "error");
+    setPartners(data || []);
+    setLoading(false);
+  }, [showToast]);
+
+  useEffect(() => {
+    fetchPartners();
+  }, [fetchPartners]);
+
+  async function add(e) {
+    e.preventDefault();
+    if (!name.trim() || !url.trim()) return;
+    setAdding(true);
+    const maxOrder = partners.reduce((m, p) => Math.max(m, p.sort_order || 0), 0);
+    const { error } = await supabase
+      .from("site_partners")
+      .insert({ name: name.trim(), image_url: url.trim(), sort_order: maxOrder + 1, is_active: true });
+    setAdding(false);
+    if (error) return showToast(`Logo not added: ${error.message}`, "error");
+    showToast(`${name.trim()} added`);
+    setName("");
+    setUrl("");
+    fetchPartners();
+  }
+
+  async function move(index, dir) {
+    const a = partners[index];
+    const b = partners[index + dir];
+    if (!a || !b) return;
+    const [r1, r2] = await Promise.all([
+      supabase.from("site_partners").update({ sort_order: b.sort_order }).eq("id", a.id),
+      supabase.from("site_partners").update({ sort_order: a.sort_order }).eq("id", b.id),
+    ]);
+    if (r1.error || r2.error) showToast("Order not changed", "error");
+    fetchPartners();
+  }
+
+  async function toggle(p) {
+    const { error } = await supabase.from("site_partners").update({ is_active: !p.is_active }).eq("id", p.id);
+    if (error) return showToast(`Not changed: ${error.message}`, "error");
+    fetchPartners();
+  }
+
+  async function confirmDelete() {
+    const { error } = await supabase.from("site_partners").delete().eq("id", deleting.id);
+    if (error) return showToast(`Not deleted: ${error.message}`, "error");
+    showToast(`${deleting.name} deleted`);
+    setDeleting(null);
+    fetchPartners();
+  }
+
+  const closeDelete = useCallback(() => setDeleting(null), []);
+
+  return (
+    <Panel title="Logos" className="ss-managed" bodyClassName="ss-managed-body">
+      <form className="ss-add" onSubmit={add}>
+        <Field label="Partner name">
+          {(id) => <input id={id} className="adm-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="DRILL" />}
+        </Field>
+        <Field label="Logo URL" help="A direct image link, or a Google Drive file shared as “Anyone with the link”.">
+          {(id) => <input id={id} className="adm-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />}
+        </Field>
+        <Button variant="primary" type="submit" disabled={adding || !name.trim() || !url.trim()}>
+          {adding ? "Adding…" : "Add logo"}
+        </Button>
+      </form>
+
+      {loading ? (
+        <div style={{ padding: 18 }}>
+          <Skeleton height={40} />
+        </div>
+      ) : partners.length === 0 ? (
+        <EmptyState title="No logos yet">Add one above to start the logo strip.</EmptyState>
+      ) : (
+        <ul className="ss-rows">
+          {partners.map((p, i) => (
+            <li key={p.id} className={`ss-row${p.is_active ? "" : " ss-row-off"}`}>
+              <span className="ss-logo">
+                <img src={thumbUrl(p.image_url)} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+              </span>
+              <div className="ss-row-main">
+                <div className="ss-row-title">
+                  {p.name}
+                  {!p.is_active && <Badge>Hidden</Badge>}
+                </div>
+                <div className="ss-row-sub ss-url">{p.image_url}</div>
+              </div>
+              <div className="ss-row-actions">
+                <Button variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${p.name} up`}>
+                  Up
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={i === partners.length - 1}
+                  onClick={() => move(i, 1)}
+                  aria-label={`Move ${p.name} down`}
+                >
+                  Down
+                </Button>
+                <Button variant="ghost" onClick={() => toggle(p)}>
+                  {p.is_active ? "Hide" : "Show"}
+                </Button>
+                <Button variant="danger" onClick={() => setDeleting(p)}>
+                  Delete
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {deleting && (
+        <Dialog
+          title={`Delete ${deleting.name}?`}
+          onClose={closeDelete}
+          footer={
+            <>
+              <Button onClick={closeDelete}>Cancel</Button>
+              <Button variant="danger" onClick={confirmDelete}>
+                Delete logo
+              </Button>
+            </>
+          }
+        >
+          <p>The logo is removed from the home page. Use Hide instead to keep it for later.</p>
+        </Dialog>
+      )}
+    </Panel>
   );
 }

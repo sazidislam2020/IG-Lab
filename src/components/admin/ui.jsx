@@ -1,5 +1,7 @@
 // Shared admin building blocks. Styling lives in admin.css (adm-* classes).
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import Icon from "../Icon";
 
 export function PageHeader({ title, description, actions }) {
   return (
@@ -68,4 +70,133 @@ export function EmptyState({ title, children, action }) {
 
 export function Skeleton({ width = "100%", height = 14, style }) {
   return <div className="adm-skel" style={{ width, height, ...style }} aria-hidden="true" />;
+}
+
+/** Segmented filter. options: [{ value, label, count? }] */
+export function Segment({ options, value, onChange, label }) {
+  return (
+    <div className="adm-segment" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          className={`adm-segment-btn${o.value === value ? " adm-segment-btn-active" : ""}`}
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+          {o.count !== undefined && <span className="adm-segment-count">{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchInput({ value, onChange, placeholder = "Search", label = "Search" }) {
+  return (
+    <div className="adm-search">
+      <span className="adm-search-icon">
+        <Icon name="search" size={15} />
+      </span>
+      <input
+        type="search"
+        className="adm-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={label}
+      />
+    </div>
+  );
+}
+
+/** Labelled form field. Children receive the generated id via render prop or use `id`. */
+export function Field({ label, help, children, id }) {
+  const auto = useId();
+  const fieldId = id || auto;
+  return (
+    <div className="adm-field">
+      {label && (
+        <label className="adm-label" htmlFor={fieldId}>
+          {label}
+        </label>
+      )}
+      {typeof children === "function" ? children(fieldId) : children}
+      {help && <p className="adm-help">{help}</p>}
+    </div>
+  );
+}
+
+/**
+ * Modal dialog: Esc and the backdrop close it, focus moves into it on open
+ * and returns to the opener on close.
+ */
+export function Dialog({ title, onClose, children, footer, width }) {
+  const ref = useRef(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const opener = document.activeElement;
+    const first = ref.current?.querySelector(
+      "input, select, textarea, button:not([data-dialog-close])"
+    );
+    (first || ref.current)?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (opener && typeof opener.focus === "function") opener.focus();
+    };
+  }, [onClose]);
+
+  return (
+    <div className="adm-dialog-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={ref}
+        className="adm-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        style={width ? { maxWidth: width } : undefined}
+      >
+        <div className="adm-dialog-head">
+          <h2 className="adm-dialog-title" id={titleId}>
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="adm-btn adm-btn-ghost adm-btn-icon"
+            onClick={onClose}
+            aria-label="Close"
+            data-dialog-close
+          >
+            <Icon name="x" size={16} />
+          </button>
+        </div>
+        <div className="adm-dialog-body">{children}</div>
+        {footer && <div className="adm-dialog-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Small transient message. Returns [node, show(text, tone?)]. */
+export function useToast() {
+  const [toast, setToast] = useState(null);
+  const timer = useRef(null);
+  const show = useCallback((text, tone = "default") => {
+    clearTimeout(timer.current);
+    setToast({ text, tone });
+    timer.current = setTimeout(() => setToast(null), tone === "error" ? 6000 : 3200);
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const node = toast ? (
+    <div className={`adm-toast${toast.tone === "error" ? " adm-toast-error" : ""}`} role="status">
+      {toast.text}
+    </div>
+  ) : null;
+  return [node, show];
 }

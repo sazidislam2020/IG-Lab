@@ -1,348 +1,445 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { PageHeader } from "../components/admin/ui";
-import { useTheme } from "../contexts/ThemeContext";
 import { useAuth } from "../contexts/AuthContext";
+import {
+  PageHeader,
+  Button,
+  Badge,
+  EmptyState,
+  Skeleton,
+  Segment,
+  SearchInput,
+  Field,
+  Dialog,
+  useToast,
+} from "../components/admin/ui";
+
+const PAGE_SIZE = 20;
+
+const ROLE_LABEL = {
+  student: "Student",
+  teacher: "Teacher",
+  admin: "Admin",
+  super_admin: "Super admin",
+};
+const ROLE_TONE = { student: "neutral", teacher: "info", admin: "violet", super_admin: "violet" };
+const STATUS_LABEL = { approved: "Active", pending: "Pending", rejected: "No access" };
+const STATUS_TONE = { approved: "success", pending: "warn", rejected: "danger" };
+
+function displayName(u) {
+  return u.full_name?.trim() || u.email?.split("@")[0] || "Unnamed";
+}
 
 export default function AdminUserManagement() {
-  const { colors: t } = useTheme();
   const { profile } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("all");
+  const [loadError, setLoadError] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [actionLoading, setActionLoading] = useState(null);
-  const [showModal, setShowModal] = useState(null);
+  const [page, setPage] = useState(0);
+  const [selectedId, setSelectedId] = useState(null);
+  const [toast, showToast] = useToast();
+
+  const fetchUsers = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, email, full_name, role, status, created_at")
+      .order("created_at", { ascending: false });
+    if (error) setLoadError(error.message);
+    else {
+      setLoadError("");
+      setUsers(data || []);
+    }
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [fetchUsers]);
 
-  async function fetchUsers() {
-    setLoading(true);
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .order("created_at", { ascending: false });
-    setUsers(data || []);
-    setLoading(false);
-  }
+  // Reset to the first page whenever the filters change.
+  useEffect(() => {
+    setPage(0);
+  }, [roleFilter, statusFilter, search]);
+
+  const roleCounts = useMemo(() => {
+    const c = { all: users.length, student: 0, teacher: 0, admins: 0 };
+    for (const u of users) {
+      if (u.role === "student") c.student += 1;
+      else if (u.role === "teacher") c.teacher += 1;
+      else c.admins += 1;
+    }
+    return c;
+  }, [users]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter === "admins" ? !["admin", "super_admin"].includes(u.role) : roleFilter !== "all" && u.role !== roleFilter)
+        return false;
+      if (statusFilter !== "all" && u.status !== statusFilter) return false;
+      if (q && !u.email?.toLowerCase().includes(q) && !u.full_name?.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [users, roleFilter, statusFilter, search]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageRows = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const selected = users.find((u) => u.id === selectedId) || null;
+  const closeDialog = useCallback(() => setSelectedId(null), []);
+
+  return (
+    <>
+      <PageHeader
+        title="Users"
+        description="Every account on the platform. Open an account to rename it, change its role or access, or send a password reset."
+      />
+
+      <div className="adm-toolbar">
+        <SearchInput value={search} onChange={setSearch} placeholder="Search name or email" label="Search users" />
+        <Segment
+          label="Filter by role"
+          value={roleFilter}
+          onChange={setRoleFilter}
+          options={[
+            { value: "all", label: "All", count: roleCounts.all },
+            { value: "student", label: "Students", count: roleCounts.student },
+            { value: "teacher", label: "Teachers", count: roleCounts.teacher },
+            { value: "admins", label: "Admins", count: roleCounts.admins },
+          ]}
+        />
+        <select
+          className="adm-select"
+          style={{ width: "auto" }}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          aria-label="Filter by access"
+        >
+          <option value="all">Any access</option>
+          <option value="approved">Active</option>
+          <option value="pending">Pending</option>
+          <option value="rejected">No access</option>
+        </select>
+      </div>
+
+      {loadError ? (
+        <div className="adm-table-wrap">
+          <EmptyState
+            title="Users didn't load"
+            action={
+              <Button
+                onClick={() => {
+                  setLoading(true);
+                  fetchUsers();
+                }}
+              >
+                Try again
+              </Button>
+            }
+          >
+            {loadError}
+          </EmptyState>
+        </div>
+      ) : (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Access</th>
+                <th>Joined</th>
+                <th className="adm-cell-right">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading
+                ? [0, 1, 2, 3, 4].map((i) => (
+                    <tr key={i}>
+                      <td colSpan={5}>
+                        <Skeleton height={18} width={`${70 - i * 8}%`} />
+                      </td>
+                    </tr>
+                  ))
+                : pageRows.map((u) => (
+                    <tr key={u.id}>
+                      <td className="adm-cell-primary">
+                        <div className="adm-person">
+                          <span className="adm-avatar" aria-hidden="true">
+                            {displayName(u).charAt(0).toUpperCase()}
+                          </span>
+                          <div className="adm-person-text">
+                            <div className="adm-person-name">
+                              {displayName(u)}
+                              {u.id === profile?.id && <span className="adm-cell-muted"> (you)</span>}
+                            </div>
+                            <div className="adm-person-sub">{u.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td data-label="Role">
+                        <Badge tone={ROLE_TONE[u.role]}>{ROLE_LABEL[u.role] || u.role}</Badge>
+                      </td>
+                      <td data-label="Access">
+                        <Badge tone={STATUS_TONE[u.status]}>{STATUS_LABEL[u.status] || u.status}</Badge>
+                      </td>
+                      <td data-label="Joined" className="adm-cell-muted">
+                        {new Date(u.created_at).toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </td>
+                      <td className="adm-cell-right">
+                        <Button onClick={() => setSelectedId(u.id)} aria-label={`Manage ${displayName(u)}`}>
+                          Manage
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+            </tbody>
+          </table>
+
+          {!loading && filtered.length === 0 && (
+            <EmptyState title="No users match">Try a different search or filter.</EmptyState>
+          )}
+
+          {!loading && filtered.length > 0 && (
+            <div className="adm-table-foot">
+              <span>
+                {page * PAGE_SIZE + 1}–{Math.min(filtered.length, (page + 1) * PAGE_SIZE)} of {filtered.length}
+              </span>
+              {pageCount > 1 && (
+                <span style={{ display: "flex", gap: 6 }}>
+                  <Button disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                    Previous
+                  </Button>
+                  <Button disabled={page >= pageCount - 1} onClick={() => setPage((p) => p + 1)}>
+                    Next
+                  </Button>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {selected && (
+        <ManageUserDialog
+          user={selected}
+          isSelf={selected.id === profile?.id}
+          actorId={profile?.id}
+          onClose={closeDialog}
+          onChanged={async (message) => {
+            await fetchUsers();
+            showToast(message);
+          }}
+          onError={(message) => showToast(message, "error")}
+        />
+      )}
+
+      {toast}
+    </>
+  );
+}
+
+function ManageUserDialog({ user, isSelf, actorId, onClose, onChanged, onError }) {
+  const [name, setName] = useState(user.full_name || "");
+  const [role, setRole] = useState(user.role);
+  const [busy, setBusy] = useState(null);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+
+  // Keep the form in step if the row is refreshed underneath us.
+  useEffect(() => {
+    setName(user.full_name || "");
+    setRole(user.role);
+  }, [user.full_name, user.role]);
 
   // Best-effort audit entry — never blocks or fails the action itself.
-  async function logAction(action, userId, details) {
+  async function logAction(action, details) {
     try {
-      await supabase.from("audit_log").insert({
-        actor_id: profile?.id || null,
-        action,
-        target_user_id: userId,
-        details,
-      });
-    } catch (_) {
+      await supabase
+        .from("audit_log")
+        .insert({ actor_id: actorId || null, action, target_user_id: user.id, details });
+    } catch (_e) {
       /* audit write is non-critical */
     }
   }
 
-  async function updateRole(userId, newRole) {
-    setActionLoading(userId);
-    const { error } = await supabase.from("profiles").update({ role: newRole }).eq("id", userId);
-    if (error) {
-      alert("Failed to update role: " + error.message);
-    } else {
-      await logAction("assign_role", userId, { new_role: newRole });
-      await fetchUsers();
+  async function run(key, fn) {
+    setBusy(key);
+    try {
+      await fn();
+    } finally {
+      setBusy(null);
     }
-    setActionLoading(null);
-    setShowModal(null);
   }
 
-  async function updateStatus(userId, newStatus) {
-    setActionLoading(userId);
-    const { error } = await supabase.from("profiles").update({ status: newStatus }).eq("id", userId);
-    if (error) {
-      alert("Failed to update status: " + error.message);
-    } else {
-      const action =
-        newStatus === "approved" ? "approve_user" : newStatus === "rejected" ? "reject_user" : "revoke_user";
-      await logAction(action, userId, { status: newStatus });
-      await fetchUsers();
-    }
-    setActionLoading(null);
-  }
-
-  async function deleteUser(userId) {
-    // The browser can't delete auth users (needs the service role key), so
-    // this revokes access instead — say exactly that, and it's reversible
-    // from Approvals → Re-approve.
-    if (!confirm("Revoke this user's access? They will no longer be able to sign in (marked as rejected). Their account and data are kept, and you can re-approve them later.")) return;
-    setActionLoading(userId);
-    const { error } = await supabase.from("profiles").update({ status: "rejected" }).eq("id", userId);
-    if (error) {
-      alert("Failed to revoke access: " + error.message);
-    } else {
-      await logAction("revoke_user", userId, { status: "rejected" });
-      await fetchUsers();
-    }
-    setActionLoading(null);
-  }
-
-  async function resetPassword(userId, email) {
-    setActionLoading(userId);
-    // The admin API needs the service_role key (never shipped to the
-    // browser), so we trigger Supabase's secure password-reset email
-    // instead — the user sets their own new password via the link.
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/login`,
+  const saveName = () =>
+    run("name", async () => {
+      const value = name.trim();
+      const { error } = await supabase.from("profiles").update({ full_name: value || null }).eq("id", user.id);
+      if (error) return onError(`Name not saved: ${error.message}`);
+      await logAction("update_name", { full_name: value || null });
+      await onChanged("Name saved");
     });
-    if (error) {
-      alert("Error: " + error.message);
-    } else {
-      alert(`Password reset email sent to ${email}.`);
-      setShowModal(null);
-    }
-    setActionLoading(null);
-  }
 
-  const filteredUsers = users.filter((u) => {
-    if (filter !== "all" && u.role !== filter) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      return (
-        u.email?.toLowerCase().includes(q) ||
-        u.full_name?.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  const saveRole = () =>
+    run("role", async () => {
+      const { error } = await supabase.from("profiles").update({ role }).eq("id", user.id);
+      if (error) return onError(`Role not changed: ${error.message}`);
+      await logAction("assign_role", { from: user.role, new_role: role });
+      await onChanged(`Role changed to ${ROLE_LABEL[role]}`);
+    });
 
-  const roleColors = {
-    super_admin: "#FF5A1F",
-    admin: "#FFB238",
-    teacher: "#22D3EE",
-    student: "#4ADE80",
-  };
+  const setStatus = (status, action, message) =>
+    run(status, async () => {
+      const { error } = await supabase.from("profiles").update({ status }).eq("id", user.id);
+      if (error) return onError(`Access not changed: ${error.message}`);
+      await logAction(action, { status });
+      setConfirmRevoke(false);
+      await onChanged(message);
+    });
 
-  const statusColors = {
-    approved: "#4ADE80",
-    pending: "#FACC15",
-    rejected: "#F87171",
-  };
+  const sendReset = () =>
+    run("reset", async () => {
+      // The admin API needs the service_role key (never shipped to the
+      // browser), so this sends Supabase's own password-reset email instead.
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) return onError(`Email not sent: ${error.message}`);
+      await logAction("send_password_reset", {});
+      await onChanged(`Password-reset email sent to ${user.email}`);
+    });
+
+  const nameChanged = name.trim() !== (user.full_name || "").trim();
 
   return (
-    <div style={{ minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "'Inter',sans-serif" }}>
-      <PageHeader title="Users" description="Every account on the platform: change roles or remove accounts." />
+    <Dialog title={displayName(user)} onClose={onClose} width={500}>
+      <p className="adm-cell-muted" style={{ marginTop: -6, marginBottom: 16 }}>
+        {user.email}
+      </p>
 
-      <main>
-        {/* Filters */}
-        <div style={{ display: "flex", gap: 12, marginBottom: 24, flexWrap: "wrap", alignItems: "center" }}>
-          <input
-            type="text"
-            placeholder="Search by name or email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ flex: 1, minWidth: 200, background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, padding: "10px 14px", fontSize: 14, color: t.txt, outline: "none" }}
-          />
-          {["all", "super_admin", "admin", "teacher", "student"].map((role) => (
-            <button
-              key={role}
-              onClick={() => setFilter(role)}
-              style={{
-                padding: "8px 16px",
-                borderRadius: 8,
-                fontSize: 13,
-                fontWeight: 600,
-                background: filter === role ? (roleColors[role] || t.accent) + "20" : "transparent",
-                border: `1px solid ${filter === role ? (roleColors[role] || t.accent) : t.border}`,
-                color: filter === role ? (roleColors[role] || t.accent) : t.txtDim,
-                cursor: "pointer",
-              }}
-            >
-              {role === "all" ? "All" : role.replace("_", " ")}
-            </button>
-          ))}
-        </div>
-
-        {/* Stats */}
-        <div style={{ display: "flex", gap: 16, marginBottom: 24, flexWrap: "wrap" }}>
-          <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, padding: "12px 20px" }}>
-            <span style={{ fontSize: 24, fontWeight: 800, color: t.txt }}>{users.length}</span>
-            <span style={{ fontSize: 13, color: t.txtDim, marginLeft: 8 }}>Total Users</span>
-          </div>
-          <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, padding: "12px 20px" }}>
-            <span style={{ fontSize: 24, fontWeight: 800, color: "#4ADE80" }}>{users.filter(u => u.status === "approved").length}</span>
-            <span style={{ fontSize: 13, color: t.txtDim, marginLeft: 8 }}>Approved</span>
-          </div>
-          <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, padding: "12px 20px" }}>
-            <span style={{ fontSize: 24, fontWeight: 800, color: "#FACC15" }}>{users.filter(u => u.status === "pending").length}</span>
-            <span style={{ fontSize: 13, color: t.txtDim, marginLeft: 8 }}>Pending</span>
-          </div>
-        </div>
-
-        {/* Users Table */}
-        {loading ? (
-          <div style={{ textAlign: "center", padding: 60, color: t.txtDim }}>Loading users...</div>
-        ) : (
-          <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, overflow: "hidden" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ borderBottom: `1px solid ${t.border}` }}>
-                  <th style={thStyle(t)}>User</th>
-                  <th style={thStyle(t)}>Role</th>
-                  <th style={thStyle(t)}>Status</th>
-                  <th style={thStyle(t)}>Joined</th>
-                  <th style={{ ...thStyle(t), textAlign: "right" }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user) => (
-                  <tr key={user.id} style={{ borderBottom: `1px solid ${t.border}` }}>
-                    <td style={tdStyle(t)}>
-                      <div style={{ fontWeight: 600, color: t.txt }}>{user.full_name || (user.email ? user.email.split("@")[0] : "Unnamed")}</div>
-                      <div style={{ fontSize: 12, color: t.txtDim }}>{user.email}</div>
-                    </td>
-                    <td style={tdStyle(t)}>
-                      <select
-                        value={user.role}
-                        onChange={(e) => updateRole(user.id, e.target.value)}
-                        disabled={actionLoading === user.id}
-                        style={{
-                          background: (roleColors[user.role] || "#888") + "15",
-                          color: roleColors[user.role] || "#888",
-                          border: `1px solid ${roleColors[user.role] || "#888"}40`,
-                          borderRadius: 6,
-                          padding: "4px 8px",
-                          fontSize: 12,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
-                      >
-                        <option value="student">Student</option>
-                        <option value="teacher">Teacher</option>
-                        <option value="admin">Admin</option>
-                        <option value="super_admin">Super Admin</option>
-                      </select>
-                    </td>
-                    <td style={tdStyle(t)}>
-                      <span style={{
-                        fontSize: 12,
-                        fontWeight: 600,
-                        padding: "3px 10px",
-                        borderRadius: 6,
-                        background: (statusColors[user.status] || "#888") + "18",
-                        color: statusColors[user.status] || "#888",
-                      }}>
-                        {user.status}
-                      </span>
-                    </td>
-                    <td style={{ ...tdStyle(t), fontSize: 12, color: t.txtDim }}>
-                      {new Date(user.created_at).toLocaleDateString()}
-                    </td>
-                    <td style={{ ...tdStyle(t), textAlign: "right" }}>
-                      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                        <button
-                          onClick={() => setShowModal({ type: "password", user })}
-                          style={actionBtnStyle(t, "#38BDF8")}
-                          title="Reset Password"
-                        >
-                          🔑
-                        </button>
-                        {user.status === "pending" && (
-                          <button
-                            onClick={() => updateStatus(user.id, "approved")}
-                            disabled={actionLoading === user.id}
-                            style={actionBtnStyle(t, "#4ADE80")}
-                            title="Approve"
-                          >
-                            ✅
-                          </button>
-                        )}
-                        {user.status === "approved" && user.role !== "super_admin" && (
-                          <button
-                            onClick={() => deleteUser(user.id)}
-                            disabled={actionLoading === user.id}
-                            style={actionBtnStyle(t, "#F87171")}
-                            title="Revoke access (marks as rejected)"
-                          >
-                            🗑️
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {filteredUsers.length === 0 && (
-              <div style={{ padding: 40, textAlign: "center", color: t.txtDim }}>No users found</div>
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* Password Reset Modal */}
-      {showModal?.type === "password" && (
-        <div style={modalOverlay} onClick={() => setShowModal(null)}>
-          <div style={modalStyle(t)} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8, color: t.txt }}>Reset Password</h3>
-            <p style={{ fontSize: 13, color: t.txtDim, marginBottom: 16 }}>
-              Send a secure password-reset link to <strong>{showModal.user.email}</strong>. The user sets their own new password from the email.
-            </p>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 8 }}>
-              <button onClick={() => setShowModal(null)} style={{ background: "transparent", border: `1px solid ${t.border}`, color: t.txtDim, padding: "8px 16px", borderRadius: 8, fontSize: 13, cursor: "pointer" }}>
-                Cancel
-              </button>
-              <button
-                onClick={() => resetPassword(showModal.user.id, showModal.user.email)}
-                disabled={actionLoading === showModal.user.id}
-                style={{ background: "#38BDF8", color: "#000", border: "none", padding: "8px 16px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
-              >
-                {actionLoading === showModal.user.id ? "Sending..." : "Send Reset Email"}
-              </button>
+      <div className="adm-dialog-section">
+        <Field label="Full name" help="Shown on rosters, review screens and certificates.">
+          {(id) => (
+            <div style={{ display: "flex", gap: 8 }}>
+              <input
+                id={id}
+                className="adm-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Nusrat Jahan"
+              />
+              <Button variant="primary" disabled={!nameChanged || busy} onClick={saveName}>
+                {busy === "name" ? "Saving…" : "Save"}
+              </Button>
             </div>
-          </div>
+          )}
+        </Field>
+      </div>
+
+      <div className="adm-dialog-section">
+        <Field
+          label="Role"
+          help={isSelf ? "You can't change your own role." : "Takes effect the next time they load a page."}
+        >
+          {(id) => (
+            <div style={{ display: "flex", gap: 8 }}>
+              <select
+                id={id}
+                className="adm-select"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                disabled={isSelf}
+              >
+                {Object.entries(ROLE_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <Button variant="primary" disabled={isSelf || role === user.role || busy} onClick={saveRole}>
+                {busy === "role" ? "Changing…" : "Change role"}
+              </Button>
+            </div>
+          )}
+        </Field>
+      </div>
+
+      <div className="adm-dialog-section">
+        <div className="adm-label">Access</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <Badge tone={STATUS_TONE[user.status]}>{STATUS_LABEL[user.status]}</Badge>
+          {isSelf ? (
+            <span className="adm-help" style={{ marginTop: 0 }}>
+              You can't change your own access.
+            </span>
+          ) : user.status === "pending" ? (
+            <span style={{ display: "flex", gap: 8 }}>
+              <Button
+                variant="danger"
+                disabled={!!busy}
+                onClick={() => setStatus("rejected", "reject_user", "Account rejected")}
+              >
+                Reject
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!!busy}
+                onClick={() => setStatus("approved", "approve_user", "Account approved")}
+              >
+                {busy === "approved" ? "Approving…" : "Approve"}
+              </Button>
+            </span>
+          ) : user.status === "rejected" ? (
+            <Button
+              variant="primary"
+              disabled={!!busy}
+              onClick={() => setStatus("approved", "approve_user", "Access restored")}
+            >
+              {busy === "approved" ? "Restoring…" : "Restore access"}
+            </Button>
+          ) : confirmRevoke ? (
+            <span style={{ display: "flex", gap: 8 }}>
+              <Button onClick={() => setConfirmRevoke(false)}>Keep access</Button>
+              <Button
+                variant="danger"
+                disabled={!!busy}
+                onClick={() => setStatus("rejected", "revoke_user", "Access removed")}
+              >
+                {busy === "rejected" ? "Removing…" : "Yes, remove access"}
+              </Button>
+            </span>
+          ) : (
+            <Button variant="danger" onClick={() => setConfirmRevoke(true)}>
+              Remove access
+            </Button>
+          )}
         </div>
-      )}
-    </div>
+        {confirmRevoke && (
+          <p className="adm-help">
+            They won&apos;t be able to sign in. Their account and work are kept, and you can restore access later.
+          </p>
+        )}
+      </div>
+
+      <div className="adm-dialog-section">
+        <div className="adm-label">Password</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <span className="adm-help" style={{ marginTop: 0, flex: "1 1 200px" }}>
+            Emails them a link to set a new password. You never see their password.
+          </span>
+          <Button disabled={!!busy} onClick={sendReset}>
+            {busy === "reset" ? "Sending…" : "Send reset email"}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
-}
-
-function thStyle(t) {
-  return { textAlign: "left", padding: "12px 16px", fontSize: 11, fontWeight: 600, letterSpacing: 1, color: t.txtDim, textTransform: "uppercase", borderBottom: `1px solid ${t.border}` };
-}
-
-function tdStyle(t) {
-  return { padding: "12px 16px", fontSize: 14, color: t.txt };
-}
-
-function actionBtnStyle(t, color) {
-  return {
-    background: color + "15",
-    color: color,
-    border: `1px solid ${color}30`,
-    borderRadius: 6,
-    padding: "6px 10px",
-    fontSize: 14,
-    cursor: "pointer",
-  };
-}
-
-const modalOverlay = {
-  position: "fixed",
-  inset: 0,
-  background: "rgba(0,0,0,0.6)",
-  backdropFilter: "blur(4px)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  zIndex: 9999,
-};
-
-function modalStyle(t) {
-  return {
-    background: t.card,
-    border: `1px solid ${t.border}`,
-    borderRadius: 12,
-    padding: 24,
-    width: "100%",
-    maxWidth: 400,
-  };
 }

@@ -164,6 +164,7 @@ export default function ProjectEditor() {
         if (jsFile) {
           html = html.replace(
             /<script\s+src="[^"]*"\s*><\/script>/i,
+            // eslint-disable-next-line no-useless-escape -- keep "<\/" so the string never closes a surrounding <script>
             `<script>${jsFile.content}<\/script>`
           );
         }
