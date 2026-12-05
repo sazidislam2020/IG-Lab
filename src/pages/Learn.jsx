@@ -26,7 +26,7 @@ const ENGINE_URL = "/learning-engine/index.html";
 export default function Learn() {
   const navigate = useNavigate();
   const { user } = useAuth(); // session exists: ProtectedRoute already gated
-  const { colors: t } = useTheme();
+  const { colors: t, theme } = useTheme();
   const frameRef = useRef(null);
   const [loaded, setLoaded] = useState(false);
   const [loadKey, setLoadKey] = useState(0); // bump to remount the iframe
@@ -39,9 +39,28 @@ export default function Learn() {
     setLoadKey((k) => k + 1);
   }
 
+  // Same-origin tab that keeps its opener, so the engine there can ask this
+  // page for the theme and user (see the message handler below).
+  const popupRef = useRef(null);
   function openInTab() {
-    window.open(ENGINE_URL, "_blank", "noopener");
+    popupRef.current = window.open(ENGINE_URL, "_blank");
   }
+
+  // Theme and user go to the engine by postMessage (same origin only), never
+  // in the URL. The engine asks with "le:ready" when it starts, and gets an
+  // update whenever the theme changes. The user id only keys its storage, so
+  // two people on one browser keep separate libraries.
+  useEffect(() => {
+    const msg = { type: "ignite:context", theme, user: user?.id || "local" };
+    const targets = () => [frameRef.current?.contentWindow, popupRef.current].filter((w) => w && !w.closed);
+    const onMsg = (e) => {
+      if (e.origin !== window.location.origin || e.data?.type !== "le:ready") return;
+      if (targets().includes(e.source)) e.source.postMessage(msg, window.location.origin);
+    };
+    window.addEventListener("message", onMsg);
+    targets().forEach((w) => w.postMessage(msg, window.location.origin));
+    return () => window.removeEventListener("message", onMsg);
+  }, [theme, user?.id, loadKey]);
 
   useEffect(() => {
     const prev = document.title;
@@ -100,11 +119,8 @@ export default function Learn() {
         )}
         <iframe
           key={loadKey}
-          ref={frameRef}            src={
-              user?.email
-                ? `${ENGINE_URL}?user=${encodeURIComponent(user.email)}`
-                : ENGINE_URL
-            }
+          ref={frameRef}
+          src={ENGINE_URL}
           title="Learning Engine"
           onLoad={() => setLoaded(true)}
           style={{
