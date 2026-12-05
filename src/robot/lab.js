@@ -258,6 +258,7 @@ export class Lab {
     this.world.grip.held = null;
     this.world.grip.width = this.world.grip.cmd = this.spec.gripper.maxOpen;
     this.world.grip.note = "";
+    this.robot.payloadSetting = 0;
     this.world.resetParts();
     this.clearGhosts();
     this.notify(true);

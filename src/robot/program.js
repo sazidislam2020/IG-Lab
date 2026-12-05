@@ -193,7 +193,12 @@ export function* execute(program, ctx) {
           break;
         }
         case "MOVEJ_Q": {
-          if (ins.q.length !== spec.dh.length) throw new ProgramError(ins.line, `This arm has ${spec.dh.length} joints: give ${spec.dh.length} angles`);
+          if (ins.q.length !== spec.dh.length) {
+            throw new ProgramError(
+              ins.line,
+              `MOVEJ [...] means joint angles, and this arm has ${spec.dh.length} joints. To move to a point, name it first: p = [${ins.q.join(", ")}] then MOVEJ p`
+            );
+          }
           const r = robot.moveJ(ins.q.map((d) => d * RAD), { label: "MOVEJ" });
           if (r.error) throw new ProgramError(ins.line, r.error);
           yield { until: moveDone };
@@ -273,7 +278,7 @@ READY
   stack: (spec) => {
     const up = spec.kind === "servo" ? 40 : 80;
     const h = spec.kind === "servo" ? 22 : 45;
-    const pad = spec.kind === "servo" ? "[130, 140" : "[300, 420";
+    const pad = spec.kind === "servo" ? "[90, 110" : "[300, 420";
     return `# Stack red, blue and green on the purple pad
 SPEED 60
 READY
@@ -288,7 +293,7 @@ MOVEJ pad + [0, 0, ${up}]
 MOVEL pad + [0, 0, 2]
 OPEN
 MOVEL pad + [0, 0, ${up}]
-# your turn: blue goes on top, ${h} mm higher, then green
+# your turn: blue goes on top, ${h} mm higher, then green${spec.kind === "servo" ? "\n# this arm can't reach far up out here: lift only as high as you need" : ""}
 READY
 `;
   },

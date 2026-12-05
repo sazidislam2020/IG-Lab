@@ -103,7 +103,7 @@ export function planLinear(spec, q0, target, speed = 1) {
       ? planeR(p, o0.tilt + (o1.tilt - o0.tilt) * s, o0.roll + (o1.roll - o0.roll) * s)
       : slerpR(start.R, target.R, s);
     const pose = { p, R };
-    const sol = ikFrom(spec, pose, q, { maxIter: 40 });
+    const sol = ikFrom(spec, pose, q, { maxIter: 40, posTol: 1e-4, rotTol: 1e-3 });
     if (!sol.ok) {
       return { error: `Straight line blocked at ${Math.round(s * 100)}% of the path: the arm can't reach that point (or a joint limit is in the way)` };
     }

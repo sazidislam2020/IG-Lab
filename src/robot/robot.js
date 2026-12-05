@@ -34,6 +34,9 @@ export class Robot {
     this.speed = 0.5; // override 0.01..1
     this.payload = 0; // kg actually held (from the gripper)
     this.payloadSetting = 0; // kg the controller is told (PAYLOAD command)
+    // The declared load counts only while the gripper holds something, like a
+    // grip-load signal on a real controller. Set by the world each step.
+    this.gripLoaded = false;
     this.queue = [];
     this.motion = null;
     this.jogVel = null; // { mode, axis, dir }
@@ -234,7 +237,8 @@ export class Robot {
     } else {
       pose.R = rotateWorld(pose.R, unit, rot);
     }
-    const sol = ikFrom(spec, pose, this.qRef, { maxIter: 30 });
+    // Tight tolerance: one jog tick is well under a millimetre.
+    const sol = ikFrom(spec, pose, this.qRef, { maxIter: 30, posTol: 1e-5, rotTol: 1e-4 });
     if (!sol.ok || !withinLimits(spec, sol.q)) {
       this.warning = "Can't go further that way (reach, joint limit or singularity)";
       this.qdRef.fill(0);
@@ -277,18 +281,21 @@ export class Robot {
     }
     const lever = leverArms(spec, fk);
     const ctl = spec.controller;
-    const tauFF = ctl.gravityFeedForward ? gravityTorque(spec, fk, this.payloadSetting) : null;
+    const load = this.gripLoaded ? this.payloadSetting : 0;
+    const tauFF = ctl.gravityFeedForward ? gravityTorque(spec, fk, load) : null;
     for (let i = 0; i < this.n; i++) {
       const e = this.qRef[i] - this.q[i];
       let cmd;
       if (ctl.type === "pid") {
-        this.integ[i] += e * dt;
+        // Anti-windup: integrate only close to the target, so a big step
+        // doesn't charge the I term and leave a slow creeping overshoot.
+        if (Math.abs(e) < 3 * RAD) this.integ[i] += e * dt;
         const iMax = spec.torqueMax[i] / Math.max(1e-6, this.gains.ki[i]);
         this.integ[i] = Math.max(-iMax, Math.min(iMax, this.integ[i]));
         cmd = this.gains.kp[i] * e + this.gains.ki[i] * this.integ[i] + this.gains.kd[i] * (this.qdRef[i] - this.qd[i]);
         if (tauFF) cmd -= tauFF[i];
         // Acceleration feed-forward: torque the planned acceleration needs.
-        if (this.qddRef) cmd += (spec.inertia[i] + this.payloadSetting * lever[i] * lever[i]) * this.qddRef[i];
+        if (this.qddRef) cmd += (spec.inertia[i] + load * lever[i] * lever[i]) * this.qddRef[i];
       } else {
         // RC servo: proportional to the error, nothing inside the dead band.
         const eb = Math.abs(e) <= ctl.deadband ? 0 : e - Math.sign(e) * ctl.deadband;

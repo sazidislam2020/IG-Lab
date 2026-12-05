@@ -84,11 +84,13 @@ export const LESSONS = [
       "A hobby RC servo has its own built-in proportional loop with a small dead band, so it never quite reaches the angle under load.",
     ],
     tryThis: "In Data, run a 20 deg step test on J2. Lower Kd and test again: it overshoots. Raise Kp: it gets faster until it rings.",
-    goal: (spec) => (spec.kind === "servo" ? "Run a step test on any joint." : "Tune J2 so a 20 deg step overshoots under 5% and settles within 0.25 s."),
+    goal: (spec) => (spec.kind === "servo" ? "Run a step test on any joint." : "On J2, first lower Kd until a 20 deg step overshoots over 10%. Then tune it back to under 5% overshoot, settling within 0.25 s."),
     check: (lab) => {
       const tests = lab.events.stepTests;
       if (lab.spec.kind === "servo") return tests.length > 0;
-      return tests.some((t) => t.joint === 1 && Math.abs(t.stepDeg) >= 15 && t.overshoot < 5 && t.settle < 0.25);
+      const j2 = tests.filter((t) => t.joint === 1 && Math.abs(t.stepDeg) >= 15);
+      const rang = j2.findIndex((t) => t.overshoot > 10);
+      return rang >= 0 && j2.slice(rang + 1).some((t) => t.overshoot < 5 && t.settle < 0.25);
     },
   },
   {
@@ -96,7 +98,7 @@ export const LESSONS = [
     title: "Payload and torque",
     body: [
       "Gravity pulls on every link and on whatever the gripper holds. The further out the load, the more torque the shoulder and elbow need. Each motor has a limit, and the gripper can only hold what its friction allows: 2 jaws x friction x grip force must beat the weight.",
-      "Real controllers are told the payload, so they can add the right torque before the arm sags. Use PAYLOAD in a program, or the field in Data.",
+      "Real controllers are told the payload, so they can add the right torque before the arm sags. Use PAYLOAD in a program, or the field in Data. The controller applies it while the gripper holds a part, like a grip-load signal.",
     ],
     tryThis: "Pick up the steel part with and without PAYLOAD set. On the industrial arm, then try the 6 kg casting.",
     goal: "Lift the steel part at least 50 mm off the bench.",

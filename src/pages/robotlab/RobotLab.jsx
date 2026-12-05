@@ -38,6 +38,7 @@ export default function RobotLab() {
         if (!alive || !host.current) return;
         lab = new Lab(host.current, RAPIER, localStorage.getItem("robotlab.arm") || "ir6", (s) => setSnap(s));
         labRef.current = lab;
+        if (import.meta.env.DEV) window.__robotLab = lab; // for testing in the browser console
       } catch (e) {
         console.error(e);
         if (alive) setLoadError("The 3D lab couldn't start in this browser. It needs WebGL and WebAssembly.");

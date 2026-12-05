@@ -126,18 +126,18 @@ export class ArmView {
     const palmW = g.maxOpen + 0.02;
     this.palm.position.copy(r2w(flange.map((v, k) => v + zf[k] * palmLen * 0.5)));
     this.palm.quaternion.copy(q3);
-    this.palm.scale.set(palmW * 0.5, palmW + 0.012, palmLen);
+    this.palm.scale.set(palmW * 0.5, palmLen, palmW + 0.012); // box Y = tool Z, box Z = tool Y
     const w = Math.max(0, Math.min(g.maxOpen, gripWidth));
     const ft = g.jawDepth, th = Math.max(0.006, g.maxOpen * 0.12);
     [-1, 1].forEach((side, k) => {
       const c = flange.map((v, j) => v + zf[j] * (palmLen + ft / 2) + yf[j] * side * (w / 2 + th / 2));
       this.fingers[k].position.copy(r2w(c));
       this.fingers[k].quaternion.copy(q3);
-      this.fingers[k].scale.set(th * 2.2, th, ft);
+      this.fingers[k].scale.set(th * 2.2, ft, th);
       const pc = flange.map((v, j) => v + zf[j] * (palmLen + ft * 0.6) + yf[j] * side * (w / 2 + 0.0015));
       this.pads[k].position.copy(r2w(pc));
       this.pads[k].quaternion.copy(q3);
-      this.pads[k].scale.set(th * 2.0, 0.003, ft * 0.7);
+      this.pads[k].scale.set(th * 2.0, ft * 0.7, 0.003);
     });
     // triads
     for (let i = 0; i <= n; i++) {

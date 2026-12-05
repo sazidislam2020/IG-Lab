@@ -16,10 +16,10 @@ export function partsFor(spec) {
   if (spec.kind === "servo") {
     return [
       { id: "red", label: "Red foam cube", color: "#ef4444", shape: "box", size: 0.022, mass: 0.006, pos: [0.15, -0.06] },
-      { id: "blue", label: "Blue wood cube", color: "#3b82f6", shape: "box", size: 0.022, mass: 0.012, pos: [0.17, 0.0], yaw: 0.4 },
+      { id: "blue", label: "Blue wood cube", color: "#3b82f6", shape: "box", size: 0.022, mass: 0.012, pos: [0.14, 0.0], yaw: 0.4 },
       { id: "green", label: "Green wood cube", color: "#22c55e", shape: "box", size: 0.022, mass: 0.012, pos: [0.13, 0.06] },
       { id: "yellow", label: "Yellow cylinder", color: "#facc15", shape: "cyl", size: 0.02, height: 0.03, mass: 0.01, pos: [0.11, -0.11] },
-      { id: "steel", label: "Steel cube (heavy)", color: "#9aa3ad", shape: "box", size: 0.026, mass: 0.14, pos: [0.19, 0.09], metal: true },
+      { id: "steel", label: "Steel cube (heavy)", color: "#9aa3ad", shape: "box", size: 0.026, mass: 0.14, pos: [0.08, -0.06], metal: true },
     ];
   }
   return [
@@ -35,7 +35,7 @@ export function partsFor(spec) {
 /** Drop-off tray and target pads, robot frame. */
 export function fixturesFor(spec) {
   if (spec.kind === "servo") {
-    return { tray: { pos: [0.03, -0.17], size: [0.07, 0.07], wall: 0.018 }, pads: [[0.08, 0.14], [0.13, 0.14], [0.18, 0.14]] };
+    return { tray: { pos: [0.03, -0.17], size: [0.07, 0.07], wall: 0.018 }, pads: [[0.05, 0.12], [0.09, 0.11], [0.13, 0.1]] };
   }
   return { tray: { pos: [0.05, -0.42], size: [0.18, 0.16], wall: 0.05 }, pads: [[0.2, 0.42], [0.3, 0.42], [0.4, 0.42]] };
 }
@@ -47,7 +47,14 @@ export class World {
     this.spec = spec;
     this.world = new RAPIER.World({ x: 0, y: -G, z: 0 });
     this.world.timestep = PHYS_DT;
+    // Rapier's defaults allow 5 mm of contact overlap (tuned for metre-sized
+    // scenes). Parts here are 20-70 mm, so allow 0.3 mm and solve harder,
+    // or stacked parts sink into each other.
+    const ip = this.world.integrationParameters;
+    ip.normalizedAllowedLinearError = 0.0003;
+    ip.numSolverIterations = 8;
     this.parts = [];
+    this.stepCount = 0;
     this.grip = { width: spec.gripper.maxOpen, cmd: spec.gripper.maxOpen, force: 0, contact: null, held: null, note: "" };
     this.prevTool = null;
     this.prevVel = [0, 0, 0];
@@ -114,7 +121,8 @@ export class World {
     const th2 = Math.max(0.006, g.maxOpen * 0.12);
     this.jaws = [0, 1].map(() => {
       const b = w.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
-      w.createCollider(R.ColliderDesc.cuboid(th2 * 1.1, th2 / 2, g.jawDepth / 2).setFriction(1.0), b);
+      // rotToQuat maps the box's Y to tool Z (jaw depth) and Z to tool Y (closing)
+      w.createCollider(R.ColliderDesc.cuboid(th2 * 1.1, g.jawDepth / 2, th2 / 2).setFriction(1.0), b);
       return b;
     });
     this.resetParts();
@@ -131,6 +139,10 @@ export class World {
     this.parts = [];
     this.grip.held = null;
     this.grip.contact = null;
+    // Park the arm's colliders below the bench first: they still sit at the
+    // old pose, and a part created inside one would be thrown off the bench.
+    for (const lb of this.linkBodies || []) lb.b.setTranslation({ x: 0, y: -1, z: 0 }, true);
+    for (const j of this.jaws || []) j.setTranslation({ x: 0, y: -1, z: 0 }, true);
     for (const def of partsFor(this.spec)) {
       const s = def.size;
       const h = def.shape === "cyl" ? def.height : s;
@@ -140,7 +152,8 @@ export class World {
       );
       const vol = def.shape === "cyl" ? Math.PI * (s / 2) ** 2 * h : s ** 3;
       const cd = def.shape === "cyl" ? R.ColliderDesc.cylinder(h / 2, s / 2) : R.ColliderDesc.cuboid(s / 2, s / 2, s / 2);
-      w.createCollider(cd.setDensity(def.mass / vol).setFriction(def.metal ? 0.45 : 0.7).setRestitution(0.05), body);
+      cd.setDensity(def.mass / vol).setFriction(def.metal ? 0.45 : 0.7).setRestitution(0.05);
+      w.createCollider(cd, body);
       const geo = def.shape === "cyl" ? new THREE.CylinderGeometry(s / 2, s / 2, h, 28) : new THREE.BoxGeometry(s, s, s);
       const mesh = new THREE.Mesh(
         geo,
@@ -148,7 +161,31 @@ export class World {
       );
       mesh.castShadow = mesh.receiveShadow = true;
       this.view.objectLayer.add(mesh);
-      this.parts.push({ ...def, h, body, mesh });
+      this.parts.push({ ...def, h, body, mesh, colliderDesc: cd });
+    }
+  }
+
+  /**
+   * Rapier (0.20) can keep a contact between a part and a kinematic body (jaw
+   * or arm link) after they have moved apart, typically just after a release.
+   * The solver then shoves the part along with the arm. Find such contacts
+   * and give the part a fresh collider, which drops them.
+   */
+  dropStaleContacts() {
+    const w = this.world;
+    const arm = [...this.jaws, ...this.linkBodies.map((l) => l.b)].map((b) => b.collider(0));
+    for (const p of this.parts) {
+      if (p === this.grip.held) continue;
+      const pc = p.body.collider(0);
+      const stale = arm.some((ac) => {
+        let touching = false;
+        w.contactPair(pc, ac, (m) => { if (m.numContacts() > 0) touching = true; });
+        return touching && !pc.contactCollider(ac, 0.003);
+      });
+      if (stale) {
+        w.removeCollider(pc, false);
+        w.createCollider(p.colliderDesc, p.body);
+      }
     }
   }
 
@@ -247,6 +284,10 @@ export class World {
           p.grip = { offset: d, rot: inv.multiply(new THREE.Quaternion(rq.x, rq.y, rq.z, rq.w)) };
           grip.held = p;
           grip.note = `Holding ${p.label}: grip ${capacity.toFixed(1)} N of friction for ${(p.mass * G).toFixed(2)} N of weight.`;
+          const declared = robot.payloadSetting;
+          if (declared > 0 && Math.abs(declared - p.mass) > Math.max(0.25 * p.mass, 0.05 * this.spec.payloadMax)) {
+            grip.note += ` Check PAYLOAD: it says ${declared} kg but the part is ${p.mass} kg, so the arm will ${declared > p.mass ? "jump up" : "sag"}.`;
+          }
         } else {
           grip.note = `Slipping: ${p.label} weighs ${(p.mass * G).toFixed(1)} N but the jaws give only ${capacity.toFixed(1)} N of friction (2 x ${g.friction} x ${g.force} N).`;
         }
@@ -270,6 +311,7 @@ export class World {
       p.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
     }
     robot.payload = grip.held ? grip.held.mass : 0;
+    robot.gripLoaded = !!grip.held;
 
     // arm colliders follow the links
     const F = fk.frames;
@@ -301,6 +343,7 @@ export class World {
     });
 
     this.world.step();
+    if (++this.stepCount % 10 === 0) this.dropStaleContacts();
 
     // keep parts that fall off the bench from vanishing forever
     for (const p of this.parts) {
@@ -317,7 +360,7 @@ export class World {
     const low = F.slice(2).some((f) => f.p[2] < 0.004);
     if (tipZ < -0.003 || low) return "Collision: the arm hit the bench. Protective stop.";
     // held part pushed into the bench
-    if (grip.held && grip.held.body.translation().y < grip.held.h / 2 - 0.006) return `Collision: ${grip.held.label} was pushed into the bench. Protective stop.`;
+    if (grip.held && grip.held.body.translation().y < grip.held.h / 2 - 0.012) return `Collision: ${grip.held.label} was pushed into the bench. Protective stop.`;
     return null;
   }
 
