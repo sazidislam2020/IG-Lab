@@ -24,6 +24,8 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `7132803` Shared admin layout (sidebar + mobile drawer) and new admin Overview at `/admin`
 - `e97ac5a` Update this list
 - `aef42f2` Rebuilt admin Users + Site settings pages; checkboxes/selects visible again app-wide; `npm run lint` now covers `.jsx`
+- `ca853f2` Update this list
+- `7b8de27` Rebuilt admin Courses page (tables, switches, dialogs, URL-based navigation)
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
