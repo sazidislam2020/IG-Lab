@@ -20,7 +20,7 @@
 // Deploy with --no-verify-jwt: the shared secret is the check.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import nodemailer from "npm:nodemailer@6.9.16";
+import { makeMailer } from "../_shared/mailer.ts";
 // Default texts and rendering, shared with the Admin → Emails editor.
 import { renderEmail } from "../_shared/emailTemplates.js";
 
@@ -35,39 +35,9 @@ Deno.serve(async (req: Request) => {
   if (!secret || req.headers.get("x-webhook-secret") !== secret) {
     return new Response("Forbidden", { status: 403 });
   }
-  const smtpUser = Deno.env.get("SMTP_USER");
-  const smtpPass = (Deno.env.get("SMTP_PASS") || "").replace(/\s+/g, "");
-  const useSmtp = !!(smtpUser && smtpPass) && Deno.env.get("EMAIL_PROVIDER") !== "resend";
-  const apiKey = Deno.env.get("RESEND_API_KEY");
-  let from = Deno.env.get("EMAIL_FROM");
-  let deliver: (to: string, subject: string, html: string, text: string) => Promise<void>;
-  if (useSmtp) {
-    // SMTP_FROM for services whose login isn't an address (Brevo); Gmail only
-    // sends from the signed-in address, so by default the sender is built from it.
-    from = Deno.env.get("SMTP_FROM") || `${Deno.env.get("EMAIL_FROM_NAME") || "Ignite Lab"} <${smtpUser}>`;
-    const port = Number(Deno.env.get("SMTP_PORT") || 465);
-    const transport = nodemailer.createTransport({
-      host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com",
-      port,
-      secure: port === 465,
-      auth: { user: smtpUser, pass: smtpPass },
-    });
-    deliver = async (to, subject, html, text) => {
-      await transport.sendMail({ from, to, subject, html, text });
-    };
-  } else {
-    if (!apiKey || !from) {
-      return new Response("Set SMTP_USER and SMTP_PASS (Gmail), or RESEND_API_KEY and EMAIL_FROM", { status: 500 });
-    }
-    deliver = async (to, subject, html, text) => {
-      const resp = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [to], subject, html, text }),
-      });
-      if (!resp.ok) throw new Error(`Resend ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
-    };
-  }
+  const mailer = makeMailer();
+  if ("error" in mailer) return new Response(mailer.error, { status: 500 });
+  const { deliver } = mailer;
   const site = (Deno.env.get("SITE_URL") || "").replace(/\/$/, "");
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {

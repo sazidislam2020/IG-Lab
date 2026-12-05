@@ -103,6 +103,36 @@ const SAMPLE_PAYMENT = {
   transaction_id: "8N7A6B5C4D",
 };
 
+const AUTH_GROUP = "Sign-in and account";
+const AUTH_FOOTER = "You get this email because someone used this address on Ignite Lab.";
+const AUTH_VARS = [
+  ...COMMON_VARS,
+  { key: "action_url", label: "The link to click (confirm, reset...)" },
+  { key: "code", label: "6-digit code (works instead of the link)" },
+];
+
+// Security notices Supabase can send; one editable email covers them all.
+const AUTH_NOTICES = {
+  password_changed_notification: "Your Ignite Lab password was changed.",
+  email_changed_notification: "The email address of your Ignite Lab account was changed.",
+  phone_changed_notification: "The phone number of your Ignite Lab account was changed.",
+  identity_linked_notification: "A new sign-in method was added to your Ignite Lab account.",
+  identity_unlinked_notification: "A sign-in method was removed from your Ignite Lab account.",
+  mfa_factor_enrolled_notification: "Two-step verification was turned on for your Ignite Lab account.",
+  mfa_factor_unenrolled_notification: "Two-step verification was turned off for your Ignite Lab account.",
+};
+
+/** Which template a Supabase Auth email_action_type uses. */
+export function authTemplateKey(action) {
+  if (action === "signup") return "auth_signup";
+  if (action === "recovery") return "auth_recovery";
+  if (action === "magiclink" || action === "email") return "auth_magiclink";
+  if (action === "invite") return "auth_invite";
+  if (action === "email_change") return "auth_email_change";
+  if (action === "reauthentication") return "auth_reauthentication";
+  return "auth_notice";
+}
+
 /**
  * Catalogue of email types. `group` sorts them in the editor; `when` says
  * what sends it. subject/body/footer are the defaults.
@@ -294,6 +324,115 @@ export const TEMPLATES = [
       `<p>A new request came in from the For schools form. Reply within one working day.</p>{{details_table}}{{message_box}}` +
       buttonHtml("{{site_url}}/admin/schools", "Open school requests"),
   },
+  // Sign-in emails. Supabase Auth hands them to the auth-email function
+  // (Send Email Hook) instead of sending its own. They can't be switched off:
+  // without them nobody could confirm an account or reset a password.
+  {
+    key: "auth_signup",
+    group: AUTH_GROUP,
+    name: "Confirm email (sign-up)",
+    when: "Right after someone signs up with email and password. They must click the link before they can sign in.",
+    alwaysOn: true,
+    vars: AUTH_VARS,
+    sample: { name: "Rahim Uddin", email: "rahim@example.com", code: "123456" },
+    subject: "Confirm your email for Ignite Lab",
+    body:
+      `<p>Hi {{name}},</p><p>Thanks for signing up to Ignite Lab. Click the button to confirm your email and open your account.</p>` +
+      buttonHtml("{{action_url}}", "Confirm my email") +
+      `<p ${MUTED}>If you didn't sign up, you can ignore this email.</p>` +
+      `<p ${MUTED} lang="bn">আপনার ইমেইল নিশ্চিত করতে উপরের বোতামে ক্লিক করুন।</p>`,
+    footer: AUTH_FOOTER,
+  },
+  {
+    key: "auth_recovery",
+    group: AUTH_GROUP,
+    name: "Reset password",
+    when: "When someone clicks \"Forgot password\".",
+    alwaysOn: true,
+    vars: AUTH_VARS,
+    sample: { name: "Rahim Uddin", email: "rahim@example.com", code: "123456" },
+    subject: "Reset your Ignite Lab password",
+    body:
+      `<p>Hi {{name}},</p><p>We got a request to reset the password for {{email}}. Click the button to choose a new one.</p>` +
+      buttonHtml("{{action_url}}", "Choose a new password") +
+      `<p ${MUTED}>If you didn't ask for this, ignore this email. Your password stays the same.</p>` +
+      `<p ${MUTED} lang="bn">নতুন পাসওয়ার্ড দিতে উপরের বোতামে ক্লিক করুন।</p>`,
+    footer: AUTH_FOOTER,
+  },
+  {
+    key: "auth_magiclink",
+    group: AUTH_GROUP,
+    name: "Sign-in link",
+    when: "When someone asks for a sign-in link by email instead of a password.",
+    alwaysOn: true,
+    vars: AUTH_VARS,
+    sample: { name: "Rahim Uddin", email: "rahim@example.com", code: "123456" },
+    subject: "Your Ignite Lab sign-in link",
+    body:
+      `<p>Hi {{name}},</p><p>Click the button to sign in to Ignite Lab.</p>` +
+      buttonHtml("{{action_url}}", "Sign in") +
+      `<p>Or enter this code: <strong style="font-size:18px;letter-spacing:2px">{{code}}</strong></p>` +
+      `<p ${MUTED}>If you didn't ask for this, you can ignore this email.</p>`,
+    footer: AUTH_FOOTER,
+  },
+  {
+    key: "auth_invite",
+    group: AUTH_GROUP,
+    name: "Invitation",
+    when: "When an admin invites someone from the Supabase dashboard.",
+    alwaysOn: true,
+    vars: AUTH_VARS,
+    sample: { name: "", email: "rahim@example.com", code: "123456" },
+    subject: "You're invited to Ignite Lab",
+    body:
+      `<p>Hi {{name}},</p><p>You've been invited to join Ignite Lab. Click the button to accept and set up your account.</p>` +
+      buttonHtml("{{action_url}}", "Accept the invitation"),
+    footer: AUTH_FOOTER,
+  },
+  {
+    key: "auth_email_change",
+    group: AUTH_GROUP,
+    name: "Confirm new email address",
+    when: "When someone changes their email. Goes to the new address (and a copy to the old one when both must confirm).",
+    alwaysOn: true,
+    vars: [...AUTH_VARS, { key: "new_email", label: "The new email address" }],
+    sample: { name: "Rahim Uddin", email: "rahim@example.com", new_email: "rahim.new@example.com", code: "123456" },
+    subject: "Confirm your new email for Ignite Lab",
+    body:
+      `<p>Hi {{name}},</p><p>Click the button to confirm the change of your Ignite Lab email to <strong>{{new_email}}</strong>.</p>` +
+      buttonHtml("{{action_url}}", "Confirm the change") +
+      `<p ${MUTED}>If you didn't ask for this, don't click the button and reply to this email.</p>`,
+    footer: AUTH_FOOTER,
+  },
+  {
+    key: "auth_reauthentication",
+    group: AUTH_GROUP,
+    name: "Security code",
+    when: "When someone has to confirm it's them before a sensitive change, such as a new password.",
+    alwaysOn: true,
+    vars: AUTH_VARS,
+    sample: { name: "Rahim Uddin", email: "rahim@example.com", code: "123456" },
+    subject: "{{code}} is your Ignite Lab code",
+    body:
+      `<p>Hi {{name}},</p><p>Your code is:</p><p style="font-size:26px;font-weight:700;letter-spacing:4px;margin:16px 0">{{code}}</p>` +
+      `<p ${MUTED}>If you didn't ask for this, someone may know your password. Change it now.</p>`,
+    footer: AUTH_FOOTER,
+  },
+  {
+    key: "auth_notice",
+    group: AUTH_GROUP,
+    name: "Security notice",
+    when: "After a password, email or sign-in method changes, if those notices are turned on in Supabase.",
+    alwaysOn: true,
+    vars: [...COMMON_VARS, { key: "notice", label: "What changed, like \"Your password was changed.\"" }],
+    sample: { name: "Rahim Uddin", email: "rahim@example.com", action: "password_changed_notification" },
+    subject: "Security notice from Ignite Lab",
+    body:
+      `<p>Hi {{name}},</p><p>{{notice}}</p>` +
+      `<p ${MUTED}>If this was you, there's nothing to do. If it wasn't, reset your password now and reply to this email.</p>` +
+      buttonHtml("{{site_url}}/login", "Open Ignite Lab"),
+    footer: AUTH_FOOTER,
+  },
   {
     key: "signup_received",
     group: "Old (not sent any more)",
@@ -475,6 +614,13 @@ export function buildVars(key, data = {}, site = "") {
       break;
     }
     default:
+      if (String(key).startsWith("auth_")) {
+        // Tests and previews have no real link; they point to the sign-in page.
+        text.action_url = String(d.action_url || `${site}/login`);
+        text.code = String(d.code ?? "");
+        text.new_email = String(d.new_email ?? "");
+        text.notice = AUTH_NOTICES[String(d.action ?? "")] || "There was a change to your Ignite Lab account.";
+      }
       break;
   }
   return { text, blocks };

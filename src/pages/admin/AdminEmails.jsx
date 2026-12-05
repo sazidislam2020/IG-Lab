@@ -124,6 +124,9 @@ export default function AdminEmails() {
     if (!draft) return;
     if (!draft.subject.trim() || !draft.body.trim()) return showToast("The subject and the message can't be empty.", "error");
     if (isCustom && !draft.name.trim()) return showToast("Give the email a name.", "error");
+    if (base?.alwaysOn && !/\{\{\s*(action_url|code)\s*\}\}/.test(draft.body)) {
+      return showToast("Add the {{action_url}} button or the {{code}}: without it people can't use this email.", "error");
+    }
     setSaving(true);
     const same = (k) => base && draft[k] === (base[k] ?? "");
     const payload = {
@@ -473,16 +476,29 @@ function Editor({ info, isCustom, draft, setDraft, dirty, saving, canReset, onSa
       <Panel
         title={isCustom ? draft.name || "New email" : info.name}
         action={
-          <Switch
-            checked={draft.enabled}
-            onChange={(v) => set("enabled", v)}
-            label={draft.enabled ? "Sending" : "Switched off"}
-          />
+          info.alwaysOn ? null : (
+            <Switch
+              checked={draft.enabled}
+              onChange={(v) => set("enabled", v)}
+              label={draft.enabled ? "Sending" : "Switched off"}
+            />
+          )
         }
       >
         <p className="em-when">
           <Icon name="clock" size={14} /> {info.when}
         </p>
+        {info.alwaysOn && (
+          <p className="em-hint" style={{ marginTop: -8, marginBottom: 14 }}>
+            Always sent: people need it to get into their account. Keep the {"{{action_url}}"} button, or the email has
+            nothing to click.
+          </p>
+        )}
+        {info.alwaysOn && !/\{\{\s*(action_url|code)\s*\}\}/.test(draft.body) && (
+          <div className="adm-notice adm-notice-warn" style={{ marginBottom: 14 }}>
+            This email has no {"{{action_url}}"} link or {"{{code}}"}, so people can't use it. Add one before you save.
+          </div>
+        )}
         {!draft.enabled && (
           <div className="adm-notice adm-notice-warn" style={{ marginBottom: 14 }}>
             {isCustom

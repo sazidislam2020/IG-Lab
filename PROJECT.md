@@ -214,8 +214,11 @@ Done on 2026-12-05: steps 1–4, code pushed (a6b1532) and live on Vercel.
 
 Email now goes through Brevo. Super admins edit every email (subject, text, footer, on/off) in
 **Admin → Emails** (`/admin/emails`, migration 0031); the defaults live in
-`supabase/functions/_shared/emailTemplates.js`. Sign-up confirmation and password-reset emails are
-Supabase Auth emails and are edited in the Supabase dashboard (Authentication → Emails).
+`supabase/functions/_shared/emailTemplates.js`. Supabase Auth's emails (confirm sign-up, reset password,
+sign-in link, invite, email change, security code/notices) go through the `auth-email` function as the
+**Send Email hook** (Authentication → Auth Hooks, HTTPS, secret in `SEND_EMAIL_HOOK_SECRET`; deploy with
+`--no-verify-jwt`), so they're edited in Admin → Emails too. Turning the hook off falls back to Supabase's
+own templates over SMTP.
 
 ### Email without a domain (Gmail)
 
