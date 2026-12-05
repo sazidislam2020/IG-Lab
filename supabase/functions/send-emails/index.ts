@@ -9,6 +9,9 @@
 //   Gmail address) and SMTP_PASS (a Google App password). Optional:
 //   SMTP_HOST (default smtp.gmail.com), SMTP_PORT (default 465; Supabase
 //   blocks 587 and 25), EMAIL_FROM_NAME (default "Ignite Lab").
+//   Brevo (no domain needed, 300 a day): SMTP_HOST=smtp-relay.brevo.com,
+//   SMTP_PORT=465, SMTP_USER=<Brevo SMTP login>, SMTP_PASS=<Brevo SMTP key>,
+//   SMTP_FROM="Ignite Lab <verified sender address>".
 //   Resend (needs a verified domain): RESEND_API_KEY and EMAIL_FROM
 //   ("Ignite Lab <hello@yourdomain>"). Used when SMTP_USER/SMTP_PASS are
 //   not set, or when EMAIL_PROVIDER=resend.
@@ -250,8 +253,9 @@ Deno.serve(async (req: Request) => {
   let from = Deno.env.get("EMAIL_FROM");
   let deliver: (to: string, subject: string, html: string, text: string) => Promise<void>;
   if (useSmtp) {
-    // Gmail only sends from the signed-in address, so the sender is built from it.
-    from = `${Deno.env.get("EMAIL_FROM_NAME") || "Ignite Lab"} <${smtpUser}>`;
+    // SMTP_FROM for services whose login isn't an address (Brevo); Gmail only
+    // sends from the signed-in address, so by default the sender is built from it.
+    from = Deno.env.get("SMTP_FROM") || `${Deno.env.get("EMAIL_FROM_NAME") || "Ignite Lab"} <${smtpUser}>`;
     const port = Number(Deno.env.get("SMTP_PORT") || 465);
     const transport = nodemailer.createTransport({
       host: Deno.env.get("SMTP_HOST") || "smtp.gmail.com",
