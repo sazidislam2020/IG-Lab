@@ -384,3 +384,4 @@ html[lang="bn"] .ln-foot-col h2 { letter-spacing: 0; text-transform: none; font-
   .ln *, .ln *::before, .ln *::after { animation: none !important; transition: none !important; }
   .ln-btn-primary:hover { transform: none; }
 }
+.ln-price-sub { margin-top: 6px; font-size: 14px; color: var(--txt-sec); }

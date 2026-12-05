@@ -80,6 +80,7 @@ export default {
     par_b3: "See progress with your own parent account",
     par_b4: "Get a weekly progress report by email",
     par_price: "About ৳{day} a day with All Access (৳{month} a month)",
+    par_year: "Or ৳{year} for the whole year: about what 3 months of offline robotics classes cost.",
     par_cta: "Sign up as a parent",
 
     // schools
@@ -261,6 +262,7 @@ export default {
     par_b3: "নিজের অভিভাবক অ্যাকাউন্ট থেকে অগ্রগতি দেখুন",
     par_b4: "প্রতি সপ্তাহে ইমেইলে অগ্রগতির রিপোর্ট পান",
     par_price: "All Access-এ দিনে প্রায় ৳{day} (মাসে ৳{month})",
+    par_year: "অথবা পুরো বছরের জন্য ৳{year}: অফলাইন রোবোটিক্স ক্লাসের প্রায় ৩ মাসের খরচ।",
     par_cta: "অভিভাবক হিসেবে সাইন আপ করুন",
 
     // schools

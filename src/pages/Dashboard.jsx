@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { useSubscription } from "../hooks/useSubscription";
-import { useEntitlements } from "../contexts/EntitlementsContext";
+import { useEntitlements, billingChanged } from "../contexts/EntitlementsContext";
+import { track } from "../lib/analytics";
 import { loadCourses, nextTask, MODULE_TYPES } from "../lib/studentData";
 import { PageHeader, Panel, Button, Badge, EmptyState, Skeleton } from "../components/admin/ui";
 import { fullDate } from "../components/admin/format";
@@ -86,8 +87,25 @@ export default function Dashboard() {
   const ent = useEntitlements();
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState("");
+  const [trialBusy, setTrialBusy] = useState(false);
+  const [trialErr, setTrialErr] = useState("");
+  const navigate = useNavigate();
 
   const isStaff = isAdmin || isTeacher;
+  // New accounts start the trial here in one click, not on the pricing page.
+  const canTrial = !!(ent.trial?.enabled && !ent.trial?.used && !ent.isStaff);
+
+  async function startTrial() {
+    if (trialBusy) return;
+    setTrialBusy(true);
+    setTrialErr("");
+    const { error } = await supabase.rpc("start_trial");
+    setTrialBusy(false);
+    if (error) return setTrialErr(error.message);
+    track("trial_started", { plan: ent.trial?.plan || "", from: "dashboard" });
+    billingChanged();
+    navigate("/my-plan?trial=1");
+  }
 
   useEffect(() => {
     if (!user?.id || isStaff) return;
@@ -167,13 +185,27 @@ export default function Dashboard() {
         </div>
       )}
 
+      {!subLoading && !isPaid && canTrial && (
+        <div className="st-plan st-plan-trial">
+          <span>
+            <strong>{t("app.trial_ready_strong", { days: n(ent.trial.days) })}</strong> {t("app.trial_ready_text")}
+            {trialErr && <span className="fg-err" style={{ display: "block" }}>{trialErr}</span>}
+          </span>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Button variant="primary" onClick={startTrial} disabled={trialBusy} style={{ minHeight: 44 }}>
+              {trialBusy ? t("app.trial_starting") : t("app.trial_start_btn")}
+            </Button>
+            <Button to="/pricing" style={{ minHeight: 44 }}>{t("app.see_plans")}</Button>
+          </span>
+        </div>
+      )}
+
       <UpNext upNext={upNext} mine={mine} />
 
-      {!subLoading && !isPaid && (
+      {!subLoading && !isPaid && !canTrial && (
         <div className="st-plan">
           <span>
             <strong>{t("app.free_plan_strong")}</strong> {t("app.free_plan_text")}
-            {ent.trial?.enabled && !ent.trial?.used && ` ${t("app.trial_text", { days: n(ent.trial.days) })}`}
           </span>
           <Button to="/pricing" style={{ minHeight: 44 }}>{t("app.see_plans")}</Button>
         </div>

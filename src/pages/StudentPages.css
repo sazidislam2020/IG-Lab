@@ -65,6 +65,14 @@
   color: var(--txt);
 }
 
+.st-plan-trial {
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  font-size: 14px;
+}
+
 .st-plan-paid {
   border-color: color-mix(in srgb, var(--success) 35%, var(--border));
 }

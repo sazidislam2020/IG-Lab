@@ -200,6 +200,7 @@ export default function Landing() {
             <div className="ln-aud-card">
               <Bullets items={[t("landing.par_b1"), t("landing.par_b2"), t("landing.par_b3"), t("landing.par_b4")]} />
               <p className="ln-price-line">{t("landing.par_price", { day: n(P.allDay), month: tk(P.allMonth) })}</p>
+              <p className="ln-price-sub">{t("landing.par_year", { year: tk(P.allYear) })}</p>
             </div>
           </div>
         </section>
