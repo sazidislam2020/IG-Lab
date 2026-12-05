@@ -14,9 +14,9 @@ Handoff notes for whoever (human or agent) pushes and deploys the pending work.
 | Backend | Supabase (URL + anon key in `.env.local`, git-ignored) |
 | Stack | React 18 + Vite 5 + react-router 6, Supabase, Three.js/Rapier, Monaco |
 
-## Pending push
+## Pushed commits
 
-Commits on local `main` that are **not yet on GitHub** (check with `git log origin/main..main --oneline`):
+**Pushed to GitHub on 2026-12-05 as `sazidislam2020`** (live bundle `index-CZaTginL.js` confirmed). These were the commits:
 
 - `f50d158` Fix broken teacher/admin/student flows found in the Dec 2026 audit
 - `4442c23` Add this `PROJECT.md`
@@ -48,20 +48,13 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 
 Both pass `npx eslint src` and `npm run build`.
 
-## Why the push hasn't happened (auth)
+## GitHub sign-in
 
-Git on this PC is signed in as GitHub user **`abirulislam-ops`**, which has **no write access** to `sazidislam2020/IG-Lab`. `git push` returns 403.
-Fix one of two ways before pushing:
+Pushes are done as the repo owner **`sazidislam2020`** (GitHub CLI login on this PC; git uses `gh auth git-credential`).
+Other accounts on this PC (`abirulislam-ops`, `abir2022`) must **not** be used for this repo. Check before pushing:
+`gh auth status --active` should show `sazidislam2020`; if not, run `gh auth switch -u sazidislam2020`.
 
-1. **Preferred:** the repo owner (`sazidislam2020`) adds `abirulislam-ops` as a collaborator (repo → Settings → Collaborators) and the invite is accepted. After that, a plain `git push origin main` works.
-2. **Or** remove the saved login, then sign in as `sazidislam2020` when git prompts:
-   ```powershell
-   git credential-manager github logout abirulislam-ops
-   # or: cmdkey /delete:git:https://github.com
-   git push origin main   # a browser sign-in window opens -> log in as sazidislam2020
-   ```
-
-Agents: do **not** paste tokens or passwords into commands. If the push returns 403, stop and ask the owner to do step 1 or 2.
+Agents: do **not** paste tokens or passwords into commands. If the push returns 403, stop and ask the owner.
 
 ## Push checklist
 
@@ -114,8 +107,9 @@ Revenue includes old demo-payment rows. From 0026 on, a payment row is only writ
 enabled. Function settings `SITE_URL` and `EMAIL_FROM` (`Ignite Lab <onboarding@resend.dev>`, Resend's test sender:
 it only delivers to the Resend account's own address until you verify a domain and change it) are set. Still to do:
 create the Resend API key and add `RESEND_API_KEY` + `EMAIL_WEBHOOK_SECRET` (owner types them), deploy the functions,
-create the webhook, run 0027, fill in the payment settings. GitHub: `abirulislam-ops` was invited as a collaborator;
-the push works once that account accepts the invite.
+create the webhook, run 0027, fill in the payment settings. Since then: `RESEND_API_KEY` and `EMAIL_WEBHOOK_SECRET` are
+set, and the code is pushed. Still to do: `npx supabase login` and deploy the three functions, the webhook, 0027,
+payment settings.
 
 There is no payment gateway. Students send money by bKash/Nagad/etc., then enter the number they paid from, the
 transaction ID and an optional screenshot or PDF on `/payment`. An admin checks it in **Admin → Payments** and confirms
