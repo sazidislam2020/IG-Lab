@@ -81,7 +81,7 @@ export default function Pricing() {
         )}
         {need && needName && (
           <p className="adm-notice adm-notice-warn pr-need">
-            <Icon name="lock" size={14} /> You need <strong>{needName}</strong>. Plans that include it are marked.
+            <Icon name="lock" size={14} /> <span>You need <strong>{needName}</strong>. Plans that include it are marked.</span>
           </p>
         )}
       </section>

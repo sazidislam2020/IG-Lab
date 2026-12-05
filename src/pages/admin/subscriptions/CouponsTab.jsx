@@ -75,10 +75,10 @@ export default function CouponsTab({ catalog, showToast }) {
                     <tr key={c.id}>
                       <td className="adm-cell-primary" data-label="Code">
                         <span className="adm-person-name st-pay-mono">{c.code}</span> {expired && <Badge tone="danger">Expired</Badge>}
-                        {c.description && <div className="adm-cell-muted">{c.description}</div>}
+                        {c.description && <div className="adm-cell-muted sub-note">{c.description}</div>}
                       </td>
                       <td data-label="Discount">{describe(c)}</td>
-                      <td data-label="Works on" className="adm-cell-muted">
+                      <td data-label="Works on" className="adm-cell-muted sub-note">
                         {c.plan_ids?.length ? c.plan_ids.map(planName).join(", ") : "All plans"}
                         {c.allow_custom ? ", custom packages" : ""}
                         {c.intervals?.length === 1 ? (c.intervals[0] === "year" ? ", yearly only" : ", monthly only") : ""}
@@ -98,6 +98,7 @@ export default function CouponsTab({ catalog, showToast }) {
       {editing && (
         <CouponDialog
           coupon={editing}
+          used={editing.id ? uses[editing.id] || 0 : 0}
           catalog={catalog}
           onClose={() => setEditing(null)}
           onSaved={(m) => {
@@ -112,8 +113,9 @@ export default function CouponsTab({ catalog, showToast }) {
   );
 }
 
-function CouponDialog({ coupon, catalog, onClose, onSaved, showToast }) {
+function CouponDialog({ coupon, used, catalog, onClose, onSaved, showToast }) {
   const isNew = !coupon.id;
+  const [sure, setSure] = useState(false);
   const [c, setC] = useState(() =>
     isNew
       ? { ...coupon }
@@ -163,6 +165,17 @@ function CouponDialog({ coupon, catalog, onClose, onSaved, showToast }) {
     onSaved(isNew ? `Coupon ${code} created` : `Coupon ${code} saved`);
   }
 
+  // Only a coupon nobody has used can be deleted: deleting a used one would
+  // also delete its redemption history. Used ones are switched off instead.
+  async function remove() {
+    if (!sure) return setSure(true);
+    setBusy(true);
+    const { error } = await supabase.from("coupons").delete().eq("id", coupon.id);
+    setBusy(false);
+    if (error) return showToast(error.message, "error");
+    onSaved(`Coupon ${coupon.code} deleted`);
+  }
+
   return (
     <Dialog
       title={isNew ? "New coupon" : `Edit ${coupon.code}`}
@@ -170,6 +183,12 @@ function CouponDialog({ coupon, catalog, onClose, onSaved, showToast }) {
       width={620}
       footer={
         <>
+          {!isNew && used === 0 && (
+            <Button variant="danger" className="sub-left" onClick={remove} disabled={busy}>
+              {sure ? "Yes, delete it" : "Delete"}
+            </Button>
+          )}
+          {!isNew && used > 0 && <span className="adm-help sub-left">Used {used} time{used === 1 ? "" : "s"}, so it can't be deleted. Switch it off instead.</span>}
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <button type="submit" form="coupon-form" className="adm-btn adm-btn-primary" disabled={busy}>{busy ? "Saving…" : "Save coupon"}</button>
         </>

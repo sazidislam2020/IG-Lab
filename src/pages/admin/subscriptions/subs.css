@@ -24,7 +24,7 @@
 .sub-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
 .sub-feat-cell { max-width: 260px; color: var(--txt-sec); font-size: 13px; }
 .sub-toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border); }
-.sub-note { max-width: 260px; white-space: normal; }
+.sub-note, .adm-table .sub-note { max-width: 260px; white-space: normal; }
 .sub-form { display: grid; gap: 14px; }
 .sub-form .adm-field { margin: 0; }
 .sub-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: start; }

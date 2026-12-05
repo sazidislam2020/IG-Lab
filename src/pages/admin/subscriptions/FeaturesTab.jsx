@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { money, customPrice } from "../../../lib/billing";
+import { money, customPrice, LIMIT_LABELS } from "../../../lib/billing";
 import { Panel, Button, Dialog, Field, Switch, Badge } from "../../../components/admin/ui";
 import LimitsEditor from "./LimitsEditor";
 
@@ -27,15 +27,17 @@ export default function FeaturesTab({ catalog, reload, showToast }) {
                 <tr key={f.key}>
                   <td className="adm-cell-primary" data-label="Feature">
                     <span className="adm-person-name">{f.name}</span> {!f.is_active && <Badge tone="danger">Off</Badge>}
-                    <div className="adm-cell-muted">{f.description}</div>
+                    <div className="adm-cell-muted sub-note">{f.description}</div>
                   </td>
                   <td className="adm-cell-right tv-num" data-label="Price a month">
                     {f.price_month_bdt === null ? "—" : money(f.price_month_bdt, "BDT")}
                     {f.price_month_usd !== null && <div className="adm-cell-muted">{money(f.price_month_usd, "USD")}</div>}
                   </td>
                   <td data-label="In custom packages">{f.custom_allowed ? <Badge tone="success">Yes</Badge> : <Badge>No</Badge>}</td>
-                  <td data-label="Limits" className="adm-cell-muted">
-                    {Object.entries(f.limits || {}).map(([k, v]) => `${k.replace(/_/g, " ")}: ${v === null ? "unlimited" : v}`).join(", ") || "—"}
+                  <td data-label="Limits" className="adm-cell-muted sub-note">
+                    {Object.entries(f.limits || {})
+                      .map(([k, v]) => `${LIMIT_LABELS[k]?.label || k.replace(/_/g, " ")}: ${v === null ? "unlimited" : v}`)
+                      .join(", ") || "—"}
                   </td>
                   <td className="adm-cell-right"><Button variant="ghost" onClick={() => setEditing(f)}>Edit</Button></td>
                 </tr>
