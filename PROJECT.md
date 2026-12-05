@@ -33,8 +33,7 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `1b97971` Update this list
 - `bcf6631` Rebuilt teacher pages: Overview, new Students page, Submission review (teachers now use the shared sidebar layout)
 - `aff1ba1` Update this list
-- `9781109` Starter-code fix: `supabase/migrations/0024_fix_seed_newlines.sql` (**already applied to the live DB on 2026-12-05**; 7 tasks had literal `
-` in starter code, and the Calculator boss task in expected output too)
+- `9781109` Starter-code fix: `supabase/migrations/0024_fix_seed_newlines.sql` (**already applied to the live DB on 2026-12-05**; 7 tasks had literal `\n` in starter code, and the Calculator boss task in expected output too)
 - `bfabf9b` Rebuilt student pages: Home, Courses, course page, Leaderboard, Profile (all in the shared sidebar shell; search moved to the top bar)
 - the commit that updates this list again
 
