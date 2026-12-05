@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useEntitlements, billingChanged } from "../../contexts/EntitlementsContext";
@@ -6,7 +6,10 @@ import { supabase } from "../../lib/supabase";
 import {
   useCatalog, money, planPrice, planWorth, savedCurrency, saveCurrency, FEATURE_ICONS,
 } from "../../lib/billing";
+import { useLang } from "../../i18n/LanguageContext";
+import { track } from "../../lib/analytics";
 import Icon from "../../components/Icon";
+import ContactButtons from "../../components/ContactButtons";
 import PricingShell, { BillingToggles } from "./PricingShell";
 import LogoLoader from "../../components/brand/LogoLoader";
 
@@ -15,17 +18,26 @@ export function checkoutHref(user, query) {
   return user ? target : `/login?next=${encodeURIComponent(target)}`;
 }
 
+/** Fills {name} placeholders in a translated string with React nodes. */
+export function rich(text, parts) {
+  return text.split(/(\{\w+\})/).map((s, i) => {
+    const m = s.match(/^\{(\w+)\}$/);
+    return m && parts[m[1]] !== undefined ? <Fragment key={i}>{parts[m[1]]}</Fragment> : s;
+  });
+}
+
 export default function Pricing() {
   const { user, isApproved } = useAuth();
   const ent = useEntitlements();
   const { loading, catalog, error } = useCatalog();
+  const { t, n } = useLang();
   const [params] = useSearchParams();
   const need = params.get("feature");
   const navigate = useNavigate();
   const [interval, setInterval] = useState(params.get("interval") === "year" ? "year" : "month");
   const [currency, setCurrencyState] = useState(savedCurrency());
-  const [contact, setContact] = useState("");
   const [trialMsg, setTrialMsg] = useState("");
+  const [trialBusy, setTrialBusy] = useState(false);
 
   const setCurrency = (c) => {
     setCurrencyState(c);
@@ -33,14 +45,10 @@ export default function Pricing() {
   };
 
   useEffect(() => {
-    supabase
-      .from("site_settings")
-      .select("setting_value")
-      .eq("setting_key", "footer_contact_email")
-      .maybeSingle()
-      .then(({ data }) => setContact(data?.setting_value || ""));
+    track("pricing_view");
   }, []);
 
+  const m = (amount, c) => n(money(amount, c));
   const cur = catalog && !catalog.settings.usd_enabled ? "BDT" : currency;
   const plans = useMemo(() => (catalog ? catalog.plans.filter((p) => p.is_active && p.is_public) : []), [catalog]);
   const bundles = plans.filter((p) => p.kind === "bundle");
@@ -50,13 +58,19 @@ export default function Pricing() {
   const sellable = catalog ? catalog.features.filter((f) => f.is_active && f.key !== "data_reader") : [];
   const currentPlanId = ent.main?.plan_id;
   const needName = catalog?.features.find((f) => f.key === need)?.name;
-  const per = interval === "year" ? "a year" : "a month";
+  const per = interval === "year" ? t("billing.per_year") : t("billing.per_month");
   const canTrial = user && isApproved && ent.trial?.enabled && !ent.trial?.used && !ent.isStaff;
+  const trialPlan = catalog ? catalog.plans.find((p) => p.id === catalog.settings.trial_plan_id)?.name || t("billing.every_feature") : "";
+  const showTrial = catalog?.settings.trial_enabled && (!user || canTrial);
 
   async function startTrial() {
+    if (trialBusy) return;
     setTrialMsg("");
+    setTrialBusy(true);
     const { error: e } = await supabase.rpc("start_trial");
+    setTrialBusy(false);
     if (e) return setTrialMsg(e.message);
+    track("trial_started", { plan: trialPlan, from: "pricing" });
     billingChanged();
     navigate("/my-plan?trial=1");
   }
@@ -66,10 +80,24 @@ export default function Pricing() {
   return (
     <PricingShell>
       <section className="pr-hero">
-        <h1 className="pr-title">Pay for what you use</h1>
-        <p className="pr-sub">
-          Start free. Pick one feature, a bundle, or build your own package. Cancel any time; your work and progress stay.
-        </p>
+        <h1 className="pr-title">{t("billing.pricing_title")}</h1>
+        {showTrial && (
+          <div className="pr-trial-bar" role="region" aria-label={t("billing.trial_region")}>
+            <div className="pr-trial-bar-text">
+              <strong>{t("billing.trial_banner", { days: n(catalog.settings.trial_days) })}</strong>
+              <span className="pr-muted">{t("billing.trial_banner_sub", { plan: trialPlan })}</span>
+              {trialMsg && <span className="fg-err">{trialMsg}</span>}
+            </div>
+            {canTrial ? (
+              <button type="button" className="adm-btn adm-btn-primary" onClick={startTrial} disabled={trialBusy}>
+                {trialBusy ? t("billing.starting") : t("billing.start_trial")}
+              </button>
+            ) : (
+              <Link to="/signup" className="adm-btn adm-btn-primary">{t("billing.signup_to_try")}</Link>
+            )}
+          </div>
+        )}
+        <p className="pr-sub">{t("billing.pricing_sub")}</p>
         {catalog && (
           <BillingToggles
             interval={interval}
@@ -82,19 +110,17 @@ export default function Pricing() {
         )}
         {need && needName && (
           <p className="adm-notice adm-notice-warn pr-need">
-            <Icon name="lock" size={14} /> <span>You need <strong>{needName}</strong>. Plans that include it are marked.</span>
+            <Icon name="lock" size={14} /> <span>{rich(t("billing.need_feature"), { name: <strong>{needName}</strong> })}</span>
           </p>
         )}
       </section>
 
-      {loading && <LogoLoader variant="section" label="Loading plans…" />}
-      {error && (
-        <div className="adm-notice adm-notice-danger">Plans couldn't be loaded. Please try again in a moment.</div>
-      )}
+      {loading && <LogoLoader variant="section" label={t("billing.loading_plans")} />}
+      {error && <div className="adm-notice adm-notice-danger">{t("billing.plans_error")}</div>}
 
       {catalog && (
         <>
-          <section className="pr-bundles" aria-label="Bundles">
+          <section className="pr-bundles" aria-label={t("billing.bundles")}>
             {bundles.map((p) => {
               const price = planPrice(p, cur, interval);
               const worth = planWorth(p, catalog, cur, interval);
@@ -116,14 +142,14 @@ export default function Pricing() {
                       <span className="pr-price-num">—</span>
                     ) : (
                       <>
-                        <span className="pr-price-num">{money(price, cur)}</span>
+                        <span className="pr-price-num">{m(price, cur)}</span>
                         <span className="pr-price-per">{per}</span>
                       </>
                     )}
                   </div>
                   <div className="pr-anchor">
-                    {worth > (price || 0) && <span className="pr-worth">Worth {money(worth, cur)}</span>}
-                    {yearSave > 0 && <span className="pr-save">Save {money(yearSave, cur)} a year</span>}
+                    {worth > (price || 0) && <span className="pr-worth">{t("billing.worth", { x: m(worth, cur) })}</span>}
+                    {yearSave > 0 && <span className="pr-save">{t("billing.save_year", { x: m(yearSave, cur) })}</span>}
                   </div>
                   <ul className="pr-feats">
                     {sellable.map((f) => {
@@ -132,16 +158,17 @@ export default function Pricing() {
                         <li key={f.key} className={on ? "" : "pr-feat-off"}>
                           <Icon name={on ? "check" : "x"} size={14} />
                           <span>{f.name}</span>
+                          {!on && <span className="sr-only"> ({t("billing.not_included")})</span>}
                         </li>
                       );
                     })}
                   </ul>
                   <div className="pr-card-foot">
                     {isCurrent ? (
-                      <Link to="/my-plan" className="adm-btn" style={{ width: "100%" }}>Your plan</Link>
+                      <Link to="/my-plan" className="adm-btn" style={{ width: "100%" }}>{t("billing.your_plan")}</Link>
                     ) : (
                       <Link to={buy(p)} className={`adm-btn${p.highlight ? " adm-btn-primary" : ""}`} style={{ width: "100%" }}>
-                        Choose {p.name}
+                        {t("billing.choose_x", { name: p.name })}
                       </Link>
                     )}
                   </div>
@@ -150,45 +177,29 @@ export default function Pricing() {
             })}
           </section>
 
-          <section className="pr-row" aria-label="Free plan and trial">
-            {free && (
+          {free && (
+            <section className="pr-row" aria-label={t("billing.free_plan")}>
               <div className="pr-free">
                 <div>
-                  <h2 className="pr-h2">Free</h2>
+                  <h2 className="pr-h2">{t("billing.free")}</h2>
                   <p className="pr-muted">
-                    Free course modules, the Learning Engine library, {free.limits?.code_runs_per_day ?? 3} code runs a day,
-                    {" "}{free.limits?.projects ?? 1} project and {free.limits?.live_classes_per_month ?? 1} live class a month. No payment needed.
+                    {t("billing.free_desc", {
+                      runs: n(free.limits?.code_runs_per_day ?? 3),
+                      projects: n(free.limits?.projects ?? 1),
+                      classes: n(free.limits?.live_classes_per_month ?? 1),
+                    })}
                   </p>
                 </div>
-                {!user && <Link to="/signup" className="adm-btn">Sign up free</Link>}
+                {!user && <Link to="/signup" className="adm-btn">{t("billing.sign_up_free")}</Link>}
               </div>
-            )}
-            {catalog.settings.trial_enabled && (
-              <div className="pr-free pr-trial">
-                <div>
-                  <h2 className="pr-h2">Try everything for {catalog.settings.trial_days} days</h2>
-                  <p className="pr-muted">
-                    One free trial of {catalog.plans.find((p) => p.id === catalog.settings.trial_plan_id)?.name || "every feature"} per account.
-                    No payment details. When it ends you're back on Free.
-                  </p>
-                  {trialMsg && <p className="fg-err">{trialMsg}</p>}
-                </div>
-                {canTrial ? (
-                  <button type="button" className="adm-btn adm-btn-primary" onClick={startTrial}>Start free trial</button>
-                ) : !user ? (
-                  <Link to="/signup" className="adm-btn adm-btn-primary">Sign up to try</Link>
-                ) : ent.trial?.used ? (
-                  <span className="pr-muted">Trial used</span>
-                ) : null}
-              </div>
-            )}
-          </section>
+            </section>
+          )}
 
           {singles.length > 0 && (
             <section className="pr-section" aria-labelledby="pr-singles">
               <div className="pr-section-head">
-                <h2 className="pr-h2" id="pr-singles">Just one thing</h2>
-                <p className="pr-muted">One feature on its own. Two or more cost less in a bundle or your own package.</p>
+                <h2 className="pr-h2" id="pr-singles">{t("billing.just_one")}</h2>
+                <p className="pr-muted">{t("billing.just_one_sub")}</p>
               </div>
               <div className="pr-singles">
                 {singles.map((p) => {
@@ -205,13 +216,13 @@ export default function Pricing() {
                         <div className="pr-muted pr-single-tag">{p.tagline}</div>
                       </div>
                       <div className="pr-single-price">
-                        {price === null ? "—" : money(price, cur)}
-                        <span className="pr-price-per"> {interval === "year" ? "/yr" : "/mo"}</span>
+                        {price === null ? "—" : m(price, cur)}
+                        <span className="pr-price-per"> {interval === "year" ? t("billing.per_yr_short") : t("billing.per_mo_short")}</span>
                       </div>
                       {isCurrent ? (
-                        <Link to="/my-plan" className="adm-btn adm-btn-ghost">Yours</Link>
+                        <Link to="/my-plan" className="adm-btn adm-btn-ghost">{t("billing.yours")}</Link>
                       ) : price !== null ? (
-                        <Link to={buy(p)} className="adm-btn">Choose</Link>
+                        <Link to={buy(p)} className="adm-btn" aria-label={t("billing.choose_x", { name: p.name })}>{t("billing.choose")}</Link>
                       ) : null}
                     </article>
                   );
@@ -223,57 +234,51 @@ export default function Pricing() {
           {catalog.settings.custom_enabled && (
             <section className="pr-build">
               <div>
-                <h2 className="pr-h2">Build your own package</h2>
+                <h2 className="pr-h2">{t("billing.build_title")}</h2>
                 <p className="pr-muted">
-                  Pick the features you want. 2 features save {Number(catalog.settings.discount_2)}%, 3 save {Number(catalog.settings.discount_3)}%,
-                  4 or more save {Number(catalog.settings.discount_4)}%.
+                  {t("billing.build_pricing_sub", {
+                    d2: n(Number(catalog.settings.discount_2)),
+                    d3: n(Number(catalog.settings.discount_3)),
+                    d4: n(Number(catalog.settings.discount_4)),
+                  })}
                 </p>
               </div>
               <Link to={`/pricing/build?interval=${interval}${need ? `&add=${need}` : ""}`} className="adm-btn adm-btn-primary">
-                Build a package <Icon name="arrowRight" size={14} />
+                {t("billing.build_cta")} <Icon name="arrowRight" size={14} />
               </Link>
             </section>
           )}
 
-          {school && (
-            <section className="pr-school">
-              <div>
-                <h2 className="pr-h2">For schools and teams</h2>
-                <p className="pr-muted">
-                  {school.name}: every feature for each student, {money(planPrice(school, cur, "year") / 12, cur)} per student a month,
-                  billed yearly. Teachers manage the seats with a join code.
-                </p>
-              </div>
-              <div className="pr-school-actions">
-                {contact && <a className="adm-btn" href={`mailto:${contact}?subject=School%20plan`}>Contact us</a>}
-                {user && <Link className="adm-btn adm-btn-ghost" to="/my-plan#school">I have a school code</Link>}
-              </div>
-            </section>
-          )}
+          <section className="pr-school" aria-labelledby="pr-school-h">
+            <div>
+              <h2 className="pr-h2" id="pr-school-h">{t("billing.school_title")}</h2>
+              <p className="pr-muted">
+                {school
+                  ? t("billing.school_desc", { plan: school.name, price: m(planPrice(school, cur, "year") / 12, cur) })
+                  : t("billing.school_desc_plain")}
+              </p>
+              <ContactButtons topic="school" className="pr-school-contact" />
+            </div>
+            <div className="pr-school-actions">
+              <Link className="adm-btn adm-btn-primary" to="/schools">{t("billing.school_pilot")}</Link>
+              {user && <Link className="adm-btn adm-btn-ghost" to="/my-plan#school">{t("billing.have_school_code")}</Link>}
+            </div>
+          </section>
 
           <section className="pr-faq" aria-labelledby="pr-faq">
-            <h2 className="pr-h2" id="pr-faq">Questions</h2>
+            <h2 className="pr-h2" id="pr-faq">{t("billing.faq")}</h2>
             <dl>
-              <dt>How do I pay?</dt>
-              <dd>
-                By bKash or Nagad in taka{catalog.settings.usd_enabled ? ", or the method shown at checkout for US dollars" : ""}. You send the money,
-                enter the transaction ID, and an admin confirms it, usually within a day. We email you at each step.
-              </dd>
-              <dt>Can I change plans later?</dt>
-              <dd>
-                Yes. Moving up starts right away and the unused days of your current plan count towards the price. Moving to a smaller plan
-                starts when your current one ends.
-              </dd>
-              <dt>What happens when my plan ends?</dt>
-              <dd>
-                We remind you a week and a day before. You keep access for {catalog.settings.grace_days} more days, then move to Free. Nothing is
-                deleted: your projects, progress and certificates stay.
-              </dd>
-              <dt>Is there a free trial?</dt>
+              <dt>{t("billing.faq_pay_q")}</dt>
+              <dd>{t("billing.faq_pay_a", { usd: catalog.settings.usd_enabled ? t("billing.faq_pay_usd") : "" })}</dd>
+              <dt>{t("billing.faq_change_q")}</dt>
+              <dd>{t("billing.faq_change_a")}</dd>
+              <dt>{t("billing.faq_end_q")}</dt>
+              <dd>{t("billing.faq_end_a", { days: n(catalog.settings.grace_days) })}</dd>
+              <dt>{t("billing.faq_trial_q")}</dt>
               <dd>
                 {catalog.settings.trial_enabled
-                  ? `Yes, ${catalog.settings.trial_days} days of every feature, once per account, with no payment details.`
-                  : "Not right now, but the Free plan never ends."}
+                  ? t("billing.faq_trial_yes", { days: n(catalog.settings.trial_days) })
+                  : t("billing.faq_trial_no")}
               </dd>
             </dl>
           </section>

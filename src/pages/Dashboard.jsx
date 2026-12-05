@@ -6,18 +6,34 @@ import { useSubscription } from "../hooks/useSubscription";
 import { useEntitlements } from "../contexts/EntitlementsContext";
 import { loadCourses, nextTask, MODULE_TYPES } from "../lib/studentData";
 import { PageHeader, Panel, Button, Badge, EmptyState, Skeleton } from "../components/admin/ui";
-import { timeAgo, fullDate } from "../components/admin/format";
+import { fullDate } from "../components/admin/format";
+import { useLang } from "../i18n/LanguageContext";
 import Icon from "../components/Icon";
 import { Progress, MyResult } from "../components/StudentBits";
 import "./TeacherPages.css";
 import "./StudentPages.css";
 
-function greeting() {
+function greeting(t) {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) return t("app.greet_morning");
+  if (h < 17) return t("app.greet_afternoon");
+  return t("app.greet_evening");
 }
+
+/** "2 days ago" in the current language. */
+function agoText(date, t, n) {
+  const mins = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
+  if (mins < 1) return t("app.ago_now");
+  if (mins < 60) return t("app.ago_min", { n: n(mins) });
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs === 1 ? t("app.ago_hour") : t("app.ago_hours", { n: n(hrs) });
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return days === 1 ? t("app.ago_yesterday") : t("app.ago_days", { n: n(days) });
+  return new Date(date).toLocaleDateString();
+}
+
+const locale = (lang) => (lang === "bn" ? "bn-BD" : undefined);
+const num = (v, n) => n(Number(v || 0).toLocaleString("en-US"));
 
 async function loadHome(userId) {
   const [courseData, points, recent, board, classes] = await Promise.all([
@@ -64,7 +80,8 @@ async function loadHome(userId) {
 }
 
 export default function Dashboard() {
-  const { user, profile, isTeacher, isAdmin, loading: authLoading } = useAuth();
+  const { user, profile, isTeacher, isAdmin, isParent, loading: authLoading } = useAuth();
+  const { t, n, lang } = useLang();
   const { subscription, isFree, isPaid, loading: subLoading } = useSubscription(user?.id);
   const ent = useEntitlements();
   const [data, setData] = useState(null);
@@ -90,26 +107,31 @@ export default function Dashboard() {
   if (!authLoading && !profile) {
     return (
       <EmptyState
-        title="Couldn't load your account"
-        action={<Button variant="primary" onClick={() => window.location.reload()}>Try again</Button>}
+        title={t("app.load_account_failed")}
+        action={<Button variant="primary" onClick={() => window.location.reload()} style={{ minHeight: 44 }}>{t("app.try_again")}</Button>}
       >
-        Check your internet connection. Your progress is saved.
+        {t("app.check_connection")}
       </EmptyState>
     );
   }
 
-  const first = profile?.full_name?.trim().split(" ")[0] || profile?.email?.split("@")[0] || "there";
+  const first = profile?.full_name?.trim().split(" ")[0] || profile?.email?.split("@")[0] || t("app.greet_there");
+  const hello = t("app.greet", { greeting: greeting(t), name: first });
 
   if (failed) {
     return (
       <>
-        <PageHeader title={`${greeting()}, ${first}`} />
-        <div className="adm-notice adm-notice-danger">Couldn't load your dashboard: {failed}</div>
+        <PageHeader title={hello} />
+        <div className="adm-notice adm-notice-danger">{t("app.load_dashboard_failed", { error: failed })}</div>
       </>
     );
   }
 
-  if (!data) return <HomeSkeleton title={`${greeting()}, ${first}`} />;
+  if (!data) return <HomeSkeleton title={hello} />;
+
+  // A parent who doesn't learn here themselves goes to the parent view.
+  const noOwnActivity = data.passed.size === 0 && data.recent.length === 0 && data.enrolled.size === 0;
+  if (isParent && noOwnActivity) return <Navigate to="/parent" replace />;
 
   const mine = data.courses.filter((c) => data.enrolled.has(c.id));
   const ctx = { isStudent: true, isFree, passed: data.passed };
@@ -130,51 +152,62 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        title={`${greeting()}, ${first}`}
-        description={mine.length ? "Here's where you left off." : "Pick a course to start learning."}
+        title={hello}
+        description={mine.length ? t("app.where_left_off") : t("app.pick_course")}
       />
 
-      {data.error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 16 }}>Some of your data couldn't be loaded: {data.error.message || String(data.error)}</div>}
+      {data.error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 16 }}>{t("app.some_data_failed", { error: data.error.message || String(data.error) })}</div>}
+
+      {isParent && (
+        <div className="st-plan" style={{ flexWrap: "wrap" }}>
+          <span>
+            <strong>{t("app.parent_card_title")}.</strong> {t("app.parent_card_text")}
+          </span>
+          <Button to="/parent" style={{ minHeight: 44 }}>{t("app.parent_card_btn")}</Button>
+        </div>
+      )}
 
       <UpNext upNext={upNext} mine={mine} />
 
       {!subLoading && !isPaid && (
         <div className="st-plan">
           <span>
-            <strong>You're on the free plan.</strong> Free modules are open to you; the rest of the courses and labs need a plan.
-            {ent.trial?.enabled && !ent.trial?.used && ` Try everything free for ${ent.trial.days} days.`}
+            <strong>{t("app.free_plan_strong")}</strong> {t("app.free_plan_text")}
+            {ent.trial?.enabled && !ent.trial?.used && ` ${t("app.trial_text", { days: n(ent.trial.days) })}`}
           </span>
-          <Button to="/pricing">See plans</Button>
+          <Button to="/pricing" style={{ minHeight: 44 }}>{t("app.see_plans")}</Button>
         </div>
       )}
       {!subLoading && isPaid && subscription && (
         <div className="st-plan st-plan-paid">
           <span>
             <strong>{subscription.plan_name}</strong>
-            {isFree ? ": paid course modules aren't in it" : ": every course module is open to you"}
-            {subscription.expires_at ? `, until ${new Date(subscription.expires_at).toLocaleDateString()}` : ""}.
+            {": "}
+            {isFree ? t("app.plan_no_paid_modules") : t("app.plan_all_modules")}
+            {subscription.expires_at ? `, ${t("app.plan_until", { date: new Date(subscription.expires_at).toLocaleDateString(locale(lang)) })}` : ""}
+            {lang === "bn" ? "।" : "."}
           </span>
-          <Button variant="ghost" to="/my-plan">My plan</Button>
+          <Button variant="ghost" to="/my-plan" style={{ minHeight: 44 }}>{t("app.my_plan")}</Button>
         </div>
       )}
 
       <div className="tv-kpis">
-        <Kpi value={data.points.toLocaleString()} label="Points" />
-        <Kpi value={data.passed.size} label="Tasks passed" />
-        <Kpi value={data.me ? `#${data.me.rank}` : "–"} label="Leaderboard" sub={data.me ? `of ${data.ranked.length} students` : "Pass a task to join"} />
-        <Kpi value={mine.length} label={mine.length === 1 ? "Course" : "Courses"} />
+        <Kpi value={num(data.points, n)} label={t("app.kpi_points")} />
+        <Kpi value={n(data.passed.size)} label={t("app.kpi_tasks_passed")} />
+        <Kpi value={data.me ? `#${n(data.me.rank)}` : "–"} label={t("app.kpi_leaderboard")} sub={data.me ? t("app.kpi_of_students", { n: n(data.ranked.length) }) : t("app.kpi_join_board")} />
+        <Kpi value={n(mine.length)} label={mine.length === 1 ? t("app.kpi_course") : t("app.kpi_courses")} />
       </div>
 
       <div className="tv-grid">
         <div className="tv-stack">
           <Panel
-            title="Your courses"
-            action={<Link className="adm-link" to="/courses">{mine.length ? "All courses" : "Browse"}</Link>}
+            title={t("app.your_courses")}
+            action={<Link className="adm-link" to="/courses">{mine.length ? t("app.all_courses") : t("app.browse")}</Link>}
             bodyClassName="tv-flush"
           >
             {mine.length === 0 ? (
               <div className="tv-clear tv-quiet">
-                You haven't joined a course yet. <Link className="adm-link" to="/courses">Browse courses</Link>
+                {t("app.not_joined")} <Link className="adm-link" to="/courses">{t("app.browse_courses")}</Link>
               </div>
             ) : (
               <ul className="tv-list">
@@ -184,11 +217,11 @@ export default function Dashboard() {
                       <span className="tv-list-main st-grow">
                         <span className="tv-list-title">{c.title}</span>
                         <span className="tv-list-sub">
-                          {c.pct === 100 ? "Completed" : `${c.done} of ${c.total} tasks`}
+                          {c.pct === 100 ? t("app.completed") : t("app.tasks_of", { done: n(c.done), total: n(c.total) })}
                         </span>
                         <Progress pct={c.pct} />
                       </span>
-                      <span className="st-pct">{c.pct}%</span>
+                      <span className="st-pct">{n(c.pct)}%</span>
                     </Link>
                   </li>
                 ))}
@@ -197,30 +230,30 @@ export default function Dashboard() {
           </Panel>
 
           <Panel
-            title="Recent work"
-            action={data.recent.length > 0 && <Link className="adm-link" to="/profile">All work</Link>}
+            title={t("app.recent_work")}
+            action={data.recent.length > 0 && <Link className="adm-link" to="/profile">{t("app.all_work")}</Link>}
             bodyClassName="tv-flush"
           >
             {data.recent.length === 0 ? (
-              <div className="tv-clear tv-quiet">Your submissions show up here once you hand in a task.</div>
+              <div className="tv-clear tv-quiet">{t("app.recent_empty")}</div>
             ) : (
               <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Task</th>
-                    <th>Result</th>
-                    <th className="adm-cell-right">When</th>
+                    <th>{t("app.col_task")}</th>
+                    <th>{t("app.col_result")}</th>
+                    <th className="adm-cell-right">{t("app.col_when")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.recent.map((s) => (
                     <tr key={s.id}>
                       <td className="adm-cell-primary">
-                        <Link className="tv-plain-link adm-person-name" to={`/tasks/${s.task_id}`}>{s.tasks?.title || "Task"}</Link>
+                        <Link className="tv-plain-link adm-person-name" to={`/tasks/${s.task_id}`}>{s.tasks?.title || t("app.task_fallback")}</Link>
                         {s.course && <div className="tv-list-sub">{s.course}</div>}
                       </td>
-                      <td data-label="Result"><MyResult sub={s} /></td>
-                      <td data-label="When" className="adm-cell-muted adm-cell-right" title={fullDate(s.created_at)}>{timeAgo(s.created_at)}</td>
+                      <td data-label={t("app.col_result")}><MyResult sub={s} /></td>
+                      <td data-label={t("app.col_when")} className="adm-cell-muted adm-cell-right" title={fullDate(s.created_at)}>{agoText(s.created_at, t, n)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -230,9 +263,9 @@ export default function Dashboard() {
         </div>
 
         <div className="tv-stack">
-          <Panel title="Live classes" action={<Link className="adm-link" to="/classes">All classes</Link>} bodyClassName="tv-flush">
+          <Panel title={t("app.live_classes")} action={<Link className="adm-link" to="/classes">{t("app.all_classes")}</Link>} bodyClassName="tv-flush">
             {data.classes.length === 0 ? (
-              <div className="tv-clear tv-quiet">No classes scheduled right now.</div>
+              <div className="tv-clear tv-quiet">{t("app.no_classes")}</div>
             ) : (
               <ul className="tv-list">
                 {data.classes.map((c) => (
@@ -241,11 +274,11 @@ export default function Dashboard() {
                       <span className="tv-list-main">
                         <span className="tv-list-title">{c.title}</span>
                         <span className="tv-list-sub">
-                          {new Date(c.scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                          {c.host_name ? `, with ${c.host_name.split("@")[0]}` : ""}
+                          {new Date(c.scheduled_at).toLocaleString(locale(lang), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                          {c.host_name ? `, ${t("app.with_host", { name: c.host_name.split("@")[0] })}` : ""}
                         </span>
                       </span>
-                      {c.status === "live" && <Badge tone="danger">Live now</Badge>}
+                      {c.status === "live" && <Badge tone="danger">{t("app.live_now")}</Badge>}
                     </Link>
                   </li>
                 ))}
@@ -253,9 +286,9 @@ export default function Dashboard() {
             )}
           </Panel>
 
-          <Panel title="Leaderboard" action={<Link className="adm-link" to="/leaderboard">Full board</Link>} bodyClassName="tv-flush">
+          <Panel title={t("app.leaderboard")} action={<Link className="adm-link" to="/leaderboard">{t("app.full_board")}</Link>} bodyClassName="tv-flush">
             {top.length === 0 ? (
-              <div className="tv-clear tv-quiet">No points earned yet. Pass a task to be first.</div>
+              <div className="tv-clear tv-quiet">{t("app.board_empty")}</div>
             ) : (
               <ol className="tv-list st-board">
                 {top.map((r) => <BoardRow key={r.id} r={r} me={r.id === user.id} />)}
@@ -264,24 +297,24 @@ export default function Dashboard() {
             )}
           </Panel>
 
-          <Panel title="Practice" bodyClassName="tv-flush">
+          <Panel title={t("app.practice")} bodyClassName="tv-flush">
             <ul className="tv-list">
-              <Tool to="/sandbox" icon="code" title="Code sandbox" sub="Write and run code freely" />
+              <Tool to="/sandbox" icon="code" title={t("app.tool_sandbox")} sub={t("app.tool_sandbox_sub")} />
               <Tool
                 to="/learn"
                 icon="bolt"
-                title="Learning engine"
-                sub="Reading, SQL and Python labs"
-                lock={!ent.has("data_lab") ? "Library free, labs need Data Lab" : null}
+                title={t("app.tool_learn")}
+                sub={t("app.tool_learn_sub")}
+                lock={!ent.has("data_lab") ? t("app.tool_learn_lock") : null}
               />
               <Tool
                 to="/simulation"
                 icon="play"
-                title="Robot lab"
-                sub="Program a robot in 3D"
-                lock={!ent.has("robot_lab") ? "Robot Lab plan" : null}
+                title={t("app.tool_robot")}
+                sub={t("app.tool_robot_sub")}
+                lock={!ent.has("robot_lab") ? t("app.tool_robot_lock") : null}
               />
-              <Tool to="/projects" icon="folder" title="Projects" sub="Build something of your own" />
+              <Tool to="/projects" icon="folder" title={t("app.tool_projects")} sub={t("app.tool_projects_sub")} />
             </ul>
           </Panel>
         </div>
@@ -291,15 +324,16 @@ export default function Dashboard() {
 }
 
 function UpNext({ upNext, mine }) {
+  const { t, n } = useLang();
   if (mine.length === 0) {
     return (
       <section className="st-next">
         <div className="st-next-text">
-          <div className="st-next-kicker">Start here</div>
-          <div className="st-next-title">Choose your first course</div>
-          <div className="st-next-sub">Join a course to get tasks, points and a certificate when you finish.</div>
+          <div className="st-next-kicker">{t("app.start_here")}</div>
+          <div className="st-next-title">{t("app.choose_first")}</div>
+          <div className="st-next-sub">{t("app.choose_first_sub")}</div>
         </div>
-        <Button variant="primary" to="/courses">Browse courses</Button>
+        <Button variant="primary" to="/courses" style={{ minHeight: 44 }}>{t("app.browse_courses")}</Button>
       </section>
     );
   }
@@ -308,44 +342,45 @@ function UpNext({ upNext, mine }) {
     return (
       <section className="st-next">
         <div className="st-next-text">
-          <div className="st-next-kicker">{allDone ? "All caught up" : "Up next"}</div>
+          <div className="st-next-kicker">{allDone ? t("app.all_caught_up") : t("app.up_next")}</div>
           <div className="st-next-title">
-            {allDone ? "You've finished every course you joined" : "Your next modules are locked"}
+            {allDone ? t("app.finished_all") : t("app.next_locked")}
           </div>
           <div className="st-next-sub">
-            {allDone ? "Pick a new course to keep going." : "Open a course to see what unlocks them."}
+            {allDone ? t("app.pick_new") : t("app.open_course_unlock")}
           </div>
         </div>
-        <Button variant="primary" to="/courses">{allDone ? "Find a course" : "See your courses"}</Button>
+        <Button variant="primary" to="/courses" style={{ minHeight: 44 }}>{allDone ? t("app.find_course") : t("app.see_your_courses")}</Button>
       </section>
     );
   }
   const { task, module, course } = upNext;
-  const type = MODULE_TYPES[module.module_type];
+  const type = MODULE_TYPES[module.module_type] ? t(`app.mt_${module.module_type}`) : "";
   return (
     <section className="st-next">
       <div className="st-next-text">
-        <div className="st-next-kicker">Up next in {course.title}</div>
+        <div className="st-next-kicker">{t("app.up_next_in", { course: course.title })}</div>
         <div className="st-next-title">{task.title}</div>
         <div className="st-next-sub">
           {module.title}
-          {type ? `, ${type.label.toLowerCase()}` : ""}
-          {task.points_value ? `. Worth ${task.points_value} points.` : "."}
+          {type ? `, ${type}` : ""}
+          {task.points_value ? `. ${t("app.worth_points", { n: n(task.points_value) })}` : "."}
         </div>
       </div>
-      <Button variant="primary" to={`/tasks/${task.id}`}>
-        Start task <Icon name="arrowRight" size={15} />
+      <Button variant="primary" to={`/tasks/${task.id}`} style={{ minHeight: 44 }}>
+        {t("app.start_task")} <Icon name="arrowRight" size={15} />
       </Button>
     </section>
   );
 }
 
 function BoardRow({ r, me, gap }) {
+  const { t, n } = useLang();
   return (
     <li className={`st-board-row${me ? " st-board-me" : ""}${gap ? " st-board-gap" : ""}`}>
-      <span className="st-board-rank">{r.rank}</span>
-      <span className="st-board-name">{me ? `${r.name} (you)` : r.name}</span>
-      <span className="st-board-pts">{r.points.toLocaleString()} pts</span>
+      <span className="st-board-rank">{n(r.rank)}</span>
+      <span className="st-board-name">{me ? t("app.you_suffix", { name: r.name }) : r.name}</span>
+      <span className="st-board-pts">{t("app.pts", { n: num(r.points, n) })}</span>
     </li>
   );
 }

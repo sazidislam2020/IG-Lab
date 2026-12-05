@@ -110,12 +110,17 @@ export function AuthProvider({ children }) {
     setLoading(false);
   }
 
-  async function signUp(email, password, fullName) {
+  // extra: { account_type, grade, phone, school_name, referred_by, preferred_lang }.
+  // The database trigger (handle_new_user, migration 0030) copies these
+  // from the sign-up metadata onto the new profile, which starts approved.
+  async function signUp(email, password, fullName, extra = {}) {
+    const meta = { full_name: fullName };
+    for (const [k, v] of Object.entries(extra)) if (v != null && v !== "") meta[k] = v;
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: fullName },
+        data: meta,
         // Where Supabase sends the person after they click the confirmation
         // link. Without this it falls back to the project Site URL, which is
         // not this app — the link then lands on a dead page. Must also be
@@ -125,18 +130,13 @@ export function AuthProvider({ children }) {
     });
 
     if (error) throw error;
-
-    // If user was created, update their profile with full_name
-    if (data.user) {
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({ full_name: fullName })
-        .eq("id", data.user.id);
-
-      if (profileError) console.error("Profile update error:", profileError);
-    }
-
     return data;
+  }
+
+  /** Re-read the signed-in person's profile (after they edit their details). */
+  async function refreshProfile() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) await fetchProfile(session.user.id, session.user.email);
   }
 
   async function signIn(email, password) {
@@ -162,12 +162,15 @@ export function AuthProvider({ children }) {
     loading,
     signUp,
     signIn,
+    refreshProfile,
     signOut,
     isAdmin: profile?.role === "admin" || profile?.role === "super_admin",
     isTeacher: profile?.role === "teacher",
     isStudent: profile?.role === "student",
     isSuperAdmin: profile?.role === "super_admin",
     isApproved: profile?.status === "approved",
+    accountType: profile?.account_type || "student",
+    isParent: profile?.account_type === "parent",
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

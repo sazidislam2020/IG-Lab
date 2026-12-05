@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
 import { LESSONS, lessonGoal } from "../../robot/lessons";
 import { SAMPLE_PROGRAMS } from "../../robot/program";
+import { TasterLock } from "./TasterBanner";
 
 const storeKey = (userId, armId) => `robotlab.done.${userId || "anon"}.${armId}`;
 
-export default function LessonsPanel({ lab, snap, userId, onOpenTab }) {
+// taster: only the first lesson is open (the Robot Lab free taste).
+export default function LessonsPanel({ lab, snap, userId, onOpenTab, taster = false }) {
   const armId = snap.armId;
   const [done, setDone] = useState(() => new Set(JSON.parse(localStorage.getItem(storeKey(userId, armId)) || "[]")));
-  const [active, setActive] = useState(() => LESSONS.find((l) => !done.has(l.id))?.id || LESSONS[0].id);
+  const [active, setActive] = useState(() => (taster ? LESSONS[0].id : LESSONS.find((l) => !done.has(l.id))?.id || LESSONS[0].id));
 
   // Check the open lesson's goal on every snapshot (~10 per second).
   const lesson = LESSONS.find((l) => l.id === active) || LESSONS[0];
+  const locked = taster && LESSONS.indexOf(lesson) > 0;
   let met = false;
-  try { met = lesson.check(lab); } catch { met = false; }
+  if (!locked) {
+    try { met = lesson.check(lab); } catch { met = false; }
+  }
   useEffect(() => {
     if (!met || done.has(lesson.id)) return;
     const next = new Set(done);
@@ -31,13 +36,13 @@ export default function LessonsPanel({ lab, snap, userId, onOpenTab }) {
   return (
     <div className="rl-stack">
       <div className="rl-progress" aria-label={`${done.size} of ${LESSONS.length} lessons done`}>
-        {LESSONS.map((l) => (
+        {LESSONS.map((l, i) => (
           <button
             key={l.id}
-            className={`rl-dot ${done.has(l.id) ? "is-done" : ""} ${l.id === active ? "is-on" : ""}`}
+            className={`rl-dot ${done.has(l.id) ? "is-done" : ""} ${l.id === active ? "is-on" : ""} ${taster && i > 0 ? "is-locked" : ""}`}
             onClick={() => setActive(l.id)}
             title={l.title}
-            aria-label={`${l.title}${done.has(l.id) ? " (done)" : ""}`}
+            aria-label={`${l.title}${done.has(l.id) ? " (done)" : ""}${taster && i > 0 ? " (locked)" : ""}`}
           />
         ))}
         <span className="rl-muted">{done.size} of {LESSONS.length} done</span>
@@ -46,7 +51,9 @@ export default function LessonsPanel({ lab, snap, userId, onOpenTab }) {
       <article className="rl-lesson">
         <p className="rl-lesson-n">Lesson {idx + 1}</p>
         <h2>{lesson.title}</h2>
-        {lesson.body.map((p, i) => <p key={i}>{p}</p>)}
+        {locked && <TasterLock what="lesson" />}
+        {!locked && lesson.body.map((p, i) => <p key={i}>{p}</p>)}
+        {!locked && (<>
         <div className="rl-try">
           <h3>Try this</h3>
           <p>{lesson.tryThis}</p>
@@ -63,6 +70,7 @@ export default function LessonsPanel({ lab, snap, userId, onOpenTab }) {
             <p>{lessonGoal(lesson, lab.spec)}</p>
           </div>
         </div>
+        </>)}
         <div className="rl-row">
           <button className="rl-btn" disabled={idx === 0} onClick={() => setActive(LESSONS[idx - 1].id)}>Previous</button>
           <button className="rl-btn rl-btn-primary" disabled={idx === LESSONS.length - 1} onClick={() => setActive(LESSONS[idx + 1].id)}>Next lesson</button>

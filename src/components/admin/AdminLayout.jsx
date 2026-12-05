@@ -7,6 +7,8 @@ import Icon from "../Icon";
 import SearchModal from "../SearchModal";
 import "./admin.css";
 import LogoMark from "../brand/LogoMark";
+import { useLang } from "../../i18n/LanguageContext";
+import LanguageSwitch from "../../i18n/LanguageSwitch";
 
 // Sidebar sections. `superOnly` items mirror the super_admin route guards in
 // App.jsx, so a plain admin never sees a link that would bounce them.
@@ -21,6 +23,8 @@ const NAV = [
       { to: "/admin/approvals", label: "Approvals", icon: "userCheck", superOnly: true, countKey: "pending" },
       { to: "/admin/payments", label: "Payments", icon: "wallet", countKey: "payments" },
       { to: "/admin/subscriptions", label: "Subscriptions", icon: "award", superOnly: true },
+      { to: "/admin/schools", label: "Schools", icon: "userCheck" },
+      { to: "/admin/partners", label: "Partners", icon: "users" },
     ],
   },
   {
@@ -35,6 +39,7 @@ const NAV = [
     heading: "Insights",
     items: [
       { to: "/admin/analytics", label: "Analytics", icon: "chart" },
+      { to: "/admin/growth", label: "Growth", icon: "chart" },
       { to: "/admin/audit-log", label: "Audit log", icon: "list", superOnly: true },
     ],
   },
@@ -50,25 +55,27 @@ const NAV = [
 ];
 
 // Teachers get the same shell with only the pages they can use.
+// Non-admin menus use `k` / `hk` (string keys in i18n/strings/app.js) so they
+// show in Bangla too; the admin menu above stays in English.
 const TEACHER_NAV = [
   {
-    items: [{ to: "/teacher", label: "Overview", icon: "grid", end: true }],
+    items: [{ to: "/teacher", k: "nav_overview", icon: "grid", end: true }],
   },
   {
-    heading: "Teaching",
+    hk: "nav_teaching",
     items: [
-      { to: "/teacher/students", label: "Students", icon: "users" },
-      { to: "/teacher/review", label: "Submissions", icon: "inbox", countKey: "review" },
-      { to: "/classes", label: "Live classes", icon: "video" },
-      { to: "/school", label: "School seats", icon: "userCheck" },
+      { to: "/teacher/students", k: "nav_students", icon: "users" },
+      { to: "/teacher/review", k: "nav_submissions", icon: "inbox", countKey: "review" },
+      { to: "/classes", k: "nav_live_classes", icon: "video" },
+      { to: "/school", k: "nav_school_seats", icon: "userCheck" },
     ],
   },
   {
-    heading: "Learning",
+    hk: "nav_learning",
     items: [
-      { to: "/courses", label: "Course catalog", icon: "book" },
-      { to: "/learn", label: "Learning engine", icon: "bolt" },
-      { to: "/simulation", label: "Robot lab", icon: "play" },
+      { to: "/courses", k: "nav_course_catalog", icon: "book" },
+      { to: "/learn", k: "nav_learning_engine", icon: "bolt" },
+      { to: "/simulation", k: "nav_robot_lab", icon: "play" },
     ],
   },
 ];
@@ -76,63 +83,81 @@ const TEACHER_NAV = [
 // Students: learning first, then practice tools, then people.
 const STUDENT_NAV = [
   {
-    items: [{ to: "/dashboard", label: "Home", icon: "home", end: true }],
+    items: [{ to: "/dashboard", k: "nav_home", icon: "home", end: true }],
   },
   {
-    heading: "Learn",
+    hk: "nav_learn",
     items: [
-      { to: "/courses", label: "Courses", icon: "book" },
-      { to: "/classes", label: "Live classes", icon: "video" },
-      { to: "/learn", label: "Learning engine", icon: "bolt" },
+      { to: "/courses", k: "nav_courses", icon: "book" },
+      { to: "/classes", k: "nav_live_classes", icon: "video" },
+      { to: "/learn", k: "nav_learning_engine", icon: "bolt" },
     ],
   },
   {
-    heading: "Practice",
+    hk: "nav_practice",
     items: [
-      { to: "/sandbox", label: "Code sandbox", icon: "code" },
-      { to: "/projects", label: "Projects", icon: "folder" },
-      { to: "/simulation", label: "Robot lab", icon: "play" },
+      { to: "/sandbox", k: "nav_code_sandbox", icon: "code" },
+      { to: "/projects", k: "nav_projects", icon: "folder" },
+      { to: "/simulation", k: "nav_robot_lab", icon: "play" },
     ],
   },
   {
-    heading: "You",
+    hk: "nav_you",
     items: [
-      { to: "/leaderboard", label: "Leaderboard", icon: "award" },
-      { to: "/profile", label: "Profile", icon: "user" },
-      { to: "/my-plan", label: "My plan", icon: "wallet" },
+      { to: "/leaderboard", k: "nav_leaderboard", icon: "award" },
+      { to: "/profile", k: "nav_profile", icon: "user" },
+      { to: "/my-plan", k: "nav_my_plan", icon: "wallet" },
+    ],
+  },
+];
+
+// Parents (account_type 'parent', role student): a short menu.
+const PARENT_NAV = [
+  {
+    items: [
+      { to: "/parent", k: "nav_my_children", icon: "users", end: true },
+      { to: "/pricing", k: "nav_pricing", icon: "award" },
+      { to: "/profile", k: "nav_profile", icon: "user" },
+      { to: "/my-plan", k: "nav_my_plan", icon: "wallet" },
     ],
   },
 ];
 
 // Pages every role can open inside this shell, for the top bar title.
 const SHARED_TITLES = [
-  { to: "/leaderboard", label: "Leaderboard" },
-  { to: "/profile", label: "Profile" },
-  { to: "/courses", label: "Courses" },
-  { to: "/classes", label: "Live classes" },
-  { to: "/projects", label: "Projects" },
-  { to: "/payment", label: "Payments" },
-  { to: "/my-plan", label: "My plan" },
-  { to: "/checkout", label: "Checkout" },
-  { to: "/school", label: "School seats" },
+  { to: "/dashboard", k: "nav_home" },
+  { to: "/parent", k: "nav_my_children" },
+  { to: "/leaderboard", k: "nav_leaderboard" },
+  { to: "/profile", k: "nav_profile" },
+  { to: "/courses", k: "nav_courses" },
+  { to: "/classes", k: "nav_live_classes" },
+  { to: "/projects", k: "nav_projects" },
+  { to: "/payment", k: "nav_payments" },
+  { to: "/my-plan", k: "nav_my_plan" },
+  { to: "/checkout", k: "nav_checkout" },
+  { to: "/school", k: "nav_school_seats" },
 ];
 
-function pageTitle(pathname, nav) {
+const itemLabel = (it, t) => (it.k ? t(`app.${it.k}`) : it.label);
+
+function pageTitle(pathname, nav, t) {
   for (const list of [nav, NAV, TEACHER_NAV, [{ items: SHARED_TITLES }]]) {
     for (const group of list) {
       for (const item of group.items) {
-        if (item.end ? pathname === item.to : pathname.startsWith(item.to)) return item.label;
+        if (item.end ? pathname === item.to : pathname.startsWith(item.to)) return itemLabel(item, t);
       }
     }
   }
-  return "Overview";
+  return nav === NAV ? "Overview" : t("app.nav_home");
 }
 
 export default function AdminLayout() {
-  const { user, profile, isAdmin, isSuperAdmin, isTeacher, signOut } = useAuth();
+  const { user, profile, isAdmin, isSuperAdmin, isTeacher, isParent, signOut } = useAuth();
+  const { t } = useLang();
   const isStaff = isAdmin || isTeacher;
-  const nav = isAdmin ? NAV : isTeacher ? TEACHER_NAV : STUDENT_NAV;
-  const home = isAdmin ? "/admin" : isTeacher ? "/teacher" : "/dashboard";
+  const parentView = !isStaff && isParent;
+  const nav = isAdmin ? NAV : isTeacher ? TEACHER_NAV : parentView ? PARENT_NAV : STUDENT_NAV;
+  const home = isAdmin ? "/admin" : isTeacher ? "/teacher" : parentView ? "/parent" : "/dashboard";
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -214,9 +239,11 @@ export default function AdminLayout() {
   }, [isStaff, isAdmin, isSuperAdmin, location.pathname]);
 
   const email = profile?.email || user?.email || "";
-  const name = profile?.full_name?.trim() || email.split("@")[0] || "You";
+  const name = profile?.full_name?.trim() || email.split("@")[0] || "?";
   const initial = name.charAt(0).toUpperCase();
-  const roleLabel = isSuperAdmin ? "Super admin" : isAdmin ? "Admin" : isTeacher ? "Teacher" : "Student";
+  const roleLabel = t(
+    isSuperAdmin ? "app.role_super_admin" : isAdmin ? "app.role_admin" : isTeacher ? "app.role_teacher" : parentView ? "app.role_parent" : "app.role_student"
+  );
 
   async function handleSignOut() {
     await signOut();
@@ -225,7 +252,7 @@ export default function AdminLayout() {
 
   return (
     <div className={`adm-shell${open ? " adm-shell-open" : ""}${isStaff ? "" : " adm-shell-student"}`}>
-      <aside className="adm-sidebar" aria-label="Main navigation">
+      <aside className="adm-sidebar" aria-label={t("app.nav_main")}>
         <NavLink to={home} className="adm-brand">
           <LogoMark size={26} className="adm-brand-mark" />
           IGNITE LAB
@@ -237,8 +264,10 @@ export default function AdminLayout() {
             const items = group.items.filter((it) => !it.superOnly || isSuperAdmin);
             if (items.length === 0) return null;
             return (
-              <div className="adm-nav-group" key={group.heading || i}>
-                {group.heading && <div className="adm-nav-heading">{group.heading}</div>}
+              <div className="adm-nav-group" key={group.heading || group.hk || i}>
+                {(group.heading || group.hk) && (
+                  <div className="adm-nav-heading">{group.hk ? t(`app.${group.hk}`) : group.heading}</div>
+                )}
                 {items.map((it) => {
                   const count = it.countKey ? counts[it.countKey] : 0;
                   return (
@@ -251,9 +280,9 @@ export default function AdminLayout() {
                       }
                     >
                       <Icon name={it.icon} size={17} strokeWidth={1.9} />
-                      {it.label}
+                      {itemLabel(it, t)}
                       {count > 0 && (
-                        <span className="adm-nav-count" aria-label={`${count} waiting`}>
+                        <span className="adm-nav-count" aria-label={t("app.waiting_count", { n: count })}>
                           {count}
                         </span>
                       )}
@@ -276,8 +305,8 @@ export default function AdminLayout() {
               type="button"
               className="adm-btn adm-btn-ghost adm-btn-icon"
               onClick={handleSignOut}
-              aria-label="Sign out"
-              title="Sign out"
+              aria-label={t("common.sign_out")}
+              title={t("common.sign_out")}
             >
               <Icon name="logout" size={16} />
             </button>
@@ -293,38 +322,39 @@ export default function AdminLayout() {
             type="button"
             className="adm-btn adm-btn-ghost adm-btn-icon adm-menu-btn"
             onClick={() => setOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t("app.open_nav")}
             aria-expanded={open}
           >
             <Icon name="menu" size={18} />
           </button>
-          <span className="adm-topbar-title">{pageTitle(location.pathname, nav)}</span>
+          <span className="adm-topbar-title">{pageTitle(location.pathname, nav, t)}</span>
           <div className="adm-topbar-actions">
             <button
               type="button"
               className="adm-btn adm-btn-ghost adm-search-btn"
               onClick={() => setSearchOpen(true)}
-              aria-label="Search"
-              title="Search (Ctrl+K)"
+              aria-label={t("app.search")}
+              title={t("app.search_title")}
             >
               <Icon name="search" size={16} />
-              <span className="adm-search-btn-label">Search</span>
+              <span className="adm-search-btn-label">{t("app.search")}</span>
               <kbd className="adm-kbd">Ctrl K</kbd>
             </button>
             {isStaff && (
               <a href="/" target="_blank" rel="noopener noreferrer" className="adm-btn adm-btn-ghost">
-                View site
+                {t("app.view_site")}
               </a>
             )}
             <button
               type="button"
               className="adm-btn adm-btn-ghost adm-btn-icon"
               onClick={toggleTheme}
-              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-              title={isDark ? "Light mode" : "Dark mode"}
+              aria-label={isDark ? t("app.to_light") : t("app.to_dark")}
+              title={isDark ? t("app.light_mode") : t("app.dark_mode")}
             >
               <Icon name={isDark ? "sun" : "moon"} size={16} />
             </button>
+            <LanguageSwitch compact />
           </div>
         </header>
 

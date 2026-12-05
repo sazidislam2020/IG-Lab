@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { PageHeader, Button, EmptyState, Skeleton, SearchInput } from "../components/admin/ui";
 import { timeAgo, fullDate, displayName } from "../components/admin/format";
+import { useLang } from "../i18n/LanguageContext";
+import { toCSV, downloadCSV, csvName } from "../lib/csv";
 import "./TeacherPages.css";
 
 const PAGE = 25;
@@ -19,6 +21,7 @@ const SORTS = {
 
 export default function TeacherStudents() {
   const { isAdmin } = useAuth();
+  const { t } = useLang();
   const [rows, setRows] = useState(null);
   const [courses, setCourses] = useState([]);
   const [error, setError] = useState("");
@@ -84,6 +87,22 @@ export default function TeacherStudents() {
 
   useEffect(() => setPage(0), [query, course, sort]);
   const pageRows = shown.slice(page * PAGE, page * PAGE + PAGE);
+
+  // Exports every row that matches the current search, course and sort
+  // (all pages, not only the one on screen).
+  function exportCSV() {
+    const courseName = course === "all" ? "" : courses.find((c) => c.id === course)?.title || "";
+    const csv = toCSV(shown, [
+      { label: t("school.tp_csv_student"), value: (r) => displayName(r) },
+      { label: t("school.tp_csv_email"), value: (r) => r.email || "" },
+      { label: t("school.tp_csv_course"), value: (r) => r.courseNames.join("; ") },
+      { label: t("school.tp_csv_passed"), value: (r) => r.passed },
+      { label: t("school.tp_csv_submitted"), value: (r) => r.submitted },
+      { label: t("school.tp_csv_points"), value: (r) => r.points },
+      { label: t("school.tp_csv_last"), value: (r) => (r.lastAt ? new Date(r.lastAt).toLocaleString() : "") },
+    ]);
+    downloadCSV(csvName(`students ${courseName}`), csv);
+  }
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
 
   return (
@@ -91,6 +110,11 @@ export default function TeacherStudents() {
       <PageHeader
         title="Students"
         description={isAdmin ? "Every approved student, with their progress." : "Students enrolled in the courses you teach, with their progress."}
+        actions={
+          <Button onClick={exportCSV} disabled={!shown.length} title={shown.length ? undefined : t("school.tp_csv_none")}>
+            {t("common.download_csv")}
+          </Button>
+        }
       />
 
       {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 14 }}>Some data could not be loaded: {error}</div>}

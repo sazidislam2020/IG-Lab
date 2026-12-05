@@ -5,30 +5,28 @@ import {
   PageHeader,
   Panel,
   Button,
-  Badge,
   EmptyState,
   Skeleton,
   Field,
-  Dialog,
   useToast,
 } from "../components/admin/ui";
 import "./SiteSettings.css";
 
-// Sections of the public site, in the order they appear on the landing page.
-// `managed` sections also have their own records (plans, partner logos) that
-// save immediately, separately from the text settings above them.
+// Sections of the public site. The home page text (hero, features, how it
+// works, pricing heading, call to action, footer text, colours, partner
+// logos) used to be edited here; the new landing page keeps it in
+// src/i18n/strings/landing.js (English and Bangla), so those sections are gone.
 const SECTIONS = [
-  { key: "general", label: "General", desc: "Site name and tagline used across the site." },
-  { key: "hero", label: "Hero", desc: "The first screen visitors see on the home page." },
-  { key: "partners", label: "Partner logos", desc: "Logos in the scrolling strip under the hero.", managed: "partners" },
-  { key: "features", label: "Features", desc: "The feature cards, their text and accent colours." },
-  { key: "how", label: "How it works", desc: "The three steps that explain how to get started." },
-  { key: "pricing", label: "Pricing", desc: "The pricing heading on the home page. Plans and prices are under Subscriptions.", managed: "pricing" },
-  { key: "cta", label: "Call to action", desc: "The sign-up banner near the bottom of the page." },
-  { key: "footer", label: "Footer", desc: "Footer text and links." },
-  { key: "theme", label: "Colours", desc: "Brand colours used on the public site." },
+  { key: "general", label: "General", desc: "Site name and tagline (used on certificates and designs), and analytics ids." },
+  { key: "footer", label: "Contact", desc: "WhatsApp, phone and email shown on the home, pricing and school pages." },
+  { key: "pricing", label: "Pricing", desc: "Plans and prices are under Subscriptions.", managed: "pricing" },
   { key: "payments", label: "Payments", desc: "Where members send money (taka and US dollars), and the QR code they scan. Who gets which feature is set under Subscriptions." },
 ];
+
+// Old landing-page settings the new home page no longer reads. They stay in
+// the database (nothing is deleted) but are not shown, so nobody edits text
+// that appears nowhere.
+const RETIRED = new Set(["footer_description", "footer_copyright", "footer_made_in", "pricing_title", "pricing_subtitle"]);
 
 const SELECT_LABELS = {
   free: "Free for all students",
@@ -127,7 +125,7 @@ export default function SiteSettings() {
   }
 
   const section = SECTIONS.find((s) => s.key === active) || SECTIONS[0];
-  const sectionSettings = settings.filter((s) => s.category === active);
+  const sectionSettings = settings.filter((s) => s.category === active && !RETIRED.has(s.setting_key));
 
   return (
     <div className={dirtyKeys.length ? "ss-has-savebar" : undefined}>
@@ -189,11 +187,20 @@ export default function SiteSettings() {
               <p className="adm-help" style={{ margin: 0 }}>
                 Plans, prices, custom packages, trials and coupons are managed under{" "}
                 <Link className="adm-link" to="/admin/subscriptions?tab=plans">Subscriptions</Link>. The home page shows the Free plan and the bundles
-                from there; the full list is on the <Link className="adm-link" to="/pricing">pricing page</Link>.
+                from there, with each plan's highlight label (for example "Most popular"); the full list is on the{" "}
+                <Link className="adm-link" to="/pricing">pricing page</Link>.
               </p>
             </Panel>
           )}
-          {section.managed === "partners" && <PartnersManager showToast={showToast} />}
+          {active === "general" && (
+            <Panel title="Home page text">
+              <p className="adm-help" style={{ margin: 0 }}>
+                The home page text is part of the app now, in English and Bangla, in <code>src/i18n/strings/landing.js</code>.
+                Prices on the home page come from <Link className="adm-link" to="/admin/subscriptions?tab=plans">Subscriptions</Link>, and the
+                contact buttons from the Contact section here.
+              </p>
+            </Panel>
+          )}
         </div>
       </div>
 
@@ -322,153 +329,5 @@ function ColorField({ id, value, onChange }) {
         aria-invalid={!valid && value !== ""}
       />
     </div>
-  );
-}
-
-// ─── Partner logos ─────────────────────────────────────────────────
-
-function thumbUrl(url) {
-  const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  return match ? `https://drive.google.com/thumbnail?id=${match[1]}&sz=w120` : url;
-}
-
-function PartnersManager({ showToast }) {
-  const [partners, setPartners] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [adding, setAdding] = useState(false);
-  const [deleting, setDeleting] = useState(null);
-
-  const fetchPartners = useCallback(async () => {
-    const { data, error } = await supabase.from("site_partners").select("*").order("sort_order");
-    if (error) showToast(`Logos didn't load: ${error.message}`, "error");
-    setPartners(data || []);
-    setLoading(false);
-  }, [showToast]);
-
-  useEffect(() => {
-    fetchPartners();
-  }, [fetchPartners]);
-
-  async function add(e) {
-    e.preventDefault();
-    if (!name.trim() || !url.trim()) return;
-    setAdding(true);
-    const maxOrder = partners.reduce((m, p) => Math.max(m, p.sort_order || 0), 0);
-    const { error } = await supabase
-      .from("site_partners")
-      .insert({ name: name.trim(), image_url: url.trim(), sort_order: maxOrder + 1, is_active: true });
-    setAdding(false);
-    if (error) return showToast(`Logo not added: ${error.message}`, "error");
-    showToast(`${name.trim()} added`);
-    setName("");
-    setUrl("");
-    fetchPartners();
-  }
-
-  async function move(index, dir) {
-    const a = partners[index];
-    const b = partners[index + dir];
-    if (!a || !b) return;
-    const [r1, r2] = await Promise.all([
-      supabase.from("site_partners").update({ sort_order: b.sort_order }).eq("id", a.id),
-      supabase.from("site_partners").update({ sort_order: a.sort_order }).eq("id", b.id),
-    ]);
-    if (r1.error || r2.error) showToast("Order not changed", "error");
-    fetchPartners();
-  }
-
-  async function toggle(p) {
-    const { error } = await supabase.from("site_partners").update({ is_active: !p.is_active }).eq("id", p.id);
-    if (error) return showToast(`Not changed: ${error.message}`, "error");
-    fetchPartners();
-  }
-
-  async function confirmDelete() {
-    const { error } = await supabase.from("site_partners").delete().eq("id", deleting.id);
-    if (error) return showToast(`Not deleted: ${error.message}`, "error");
-    showToast(`${deleting.name} deleted`);
-    setDeleting(null);
-    fetchPartners();
-  }
-
-  const closeDelete = useCallback(() => setDeleting(null), []);
-
-  return (
-    <Panel title="Logos" className="ss-managed" bodyClassName="ss-managed-body">
-      <form className="ss-add" onSubmit={add}>
-        <Field label="Partner name">
-          {(id) => <input id={id} className="adm-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="DRILL" />}
-        </Field>
-        <Field label="Logo URL" help="A direct image link, or a Google Drive file shared as “Anyone with the link”.">
-          {(id) => <input id={id} className="adm-input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />}
-        </Field>
-        <Button variant="primary" type="submit" disabled={adding || !name.trim() || !url.trim()}>
-          {adding ? "Adding…" : "Add logo"}
-        </Button>
-      </form>
-
-      {loading ? (
-        <div style={{ padding: 18 }}>
-          <Skeleton height={40} />
-        </div>
-      ) : partners.length === 0 ? (
-        <EmptyState title="No logos yet">Add one above to start the logo strip.</EmptyState>
-      ) : (
-        <ul className="ss-rows">
-          {partners.map((p, i) => (
-            <li key={p.id} className={`ss-row${p.is_active ? "" : " ss-row-off"}`}>
-              <span className="ss-logo">
-                <img src={thumbUrl(p.image_url)} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-              </span>
-              <div className="ss-row-main">
-                <div className="ss-row-title">
-                  {p.name}
-                  {!p.is_active && <Badge>Hidden</Badge>}
-                </div>
-                <div className="ss-row-sub ss-url">{p.image_url}</div>
-              </div>
-              <div className="ss-row-actions">
-                <Button variant="ghost" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${p.name} up`}>
-                  Up
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={i === partners.length - 1}
-                  onClick={() => move(i, 1)}
-                  aria-label={`Move ${p.name} down`}
-                >
-                  Down
-                </Button>
-                <Button variant="ghost" onClick={() => toggle(p)}>
-                  {p.is_active ? "Hide" : "Show"}
-                </Button>
-                <Button variant="danger" onClick={() => setDeleting(p)}>
-                  Delete
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {deleting && (
-        <Dialog
-          title={`Delete ${deleting.name}?`}
-          onClose={closeDelete}
-          footer={
-            <>
-              <Button onClick={closeDelete}>Cancel</Button>
-              <Button variant="danger" onClick={confirmDelete}>
-                Delete logo
-              </Button>
-            </>
-          }
-        >
-          <p>The logo is removed from the home page. Use Hide instead to keep it for later.</p>
-        </Dialog>
-      )}
-    </Panel>
   );
 }

@@ -279,3 +279,25 @@
   .rl-chip { padding: 4px 8px; font-size: 11px; }
   .rl-banner { top: auto; bottom: 64px; left: 8px; right: 8px; font-size: 12px; }
 }
+
+/* ---------- free taste (members without the Robot Lab feature) ---------- */
+.rl-taster {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+  padding: 6px 16px; background: rgba(255, 107, 43, 0.12); border-bottom: 1px solid rgba(255, 107, 43, 0.4);
+  color: var(--rl-txt); font-size: 13px; flex-shrink: 0;
+}
+.rl-taster-text { display: inline-flex; align-items: center; gap: 6px; }
+.rl-taster-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.rl-taster .rl-btn, .rl-lock .rl-btn { min-height: 36px; display: inline-flex; align-items: center; text-decoration: none; }
+.rl-taster-err { width: 100%; color: var(--rl-danger); }
+.rl-tab-lock { margin-left: 4px; display: inline-flex; vertical-align: -1px; opacity: 0.8; }
+.rl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rl-dot.is-locked { border-style: dashed; opacity: 0.6; }
+.rl-lock { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--rl-border-strong); border-radius: 10px; padding: 12px; background: var(--rl-card); }
+.rl-lock-icon { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 107, 43, 0.15); color: var(--rl-accent); }
+.rl-lock b { font-size: 14px; }
+.rl-lock p { margin: 4px 0 10px; font-size: 13px; color: var(--rl-txt2); line-height: 1.5; }
+@media (max-width: 900px) {
+  .rl-taster { padding: 6px 10px; }
+  .rl-taster .rl-btn, .rl-lock .rl-btn { min-height: 44px; }
+}

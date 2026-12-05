@@ -6,12 +6,15 @@ import {
 } from "../../lib/billing";
 import Icon from "../../components/Icon";
 import PricingShell, { BillingToggles } from "./PricingShell";
-import { checkoutHref } from "./Pricing";
+import { checkoutHref, rich } from "./Pricing";
+import { useLang } from "../../i18n/LanguageContext";
 import LogoLoader from "../../components/brand/LogoLoader";
 
 export default function PackageBuilder() {
   const { user } = useAuth();
   const { loading, catalog, error } = useCatalog();
+  const { t, n } = useLang();
+  const m = (amount, c) => n(money(amount, c));
   const [params] = useSearchParams();
   const [interval, setInterval] = useState(params.get("interval") === "year" ? "year" : "month");
   const [currency, setCurrencyState] = useState(savedCurrency());
@@ -30,7 +33,8 @@ export default function PackageBuilder() {
   const max = Number(catalog?.settings.custom_max_features || 5);
   const price = catalog ? customPrice(keys, catalog, cur, interval) : null;
   const better = catalog && price ? betterBundle(keys, price.total, catalog, cur, interval) : null;
-  const per = interval === "year" ? "a year" : "a month";
+  const allAccess = catalog?.plans.find((p) => p.slug === "all-access");
+  const per = interval === "year" ? t("billing.per_year") : t("billing.per_month");
 
   function toggle(k) {
     setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= max ? p : [...p, k]));
@@ -40,9 +44,9 @@ export default function PackageBuilder() {
     return (
       <PricingShell>
         <div className="pr-hero">
-          <h1 className="pr-title">Build your own package</h1>
-          <p className="pr-sub">Custom packages aren't available right now. Have a look at the ready-made plans.</p>
-          <Link to="/pricing" className="adm-btn adm-btn-primary">See plans</Link>
+          <h1 className="pr-title">{t("billing.build_title")}</h1>
+          <p className="pr-sub">{t("billing.custom_off")}</p>
+          <Link to="/pricing" className="adm-btn adm-btn-primary">{t("billing.see_plans")}</Link>
         </div>
       </PricingShell>
     );
@@ -59,8 +63,8 @@ export default function PackageBuilder() {
   return (
     <PricingShell>
       <section className="pr-hero pr-hero-tight">
-        <h1 className="pr-title">Build your own package</h1>
-        <p className="pr-sub">Tick what you want. The more you add, the bigger the discount.</p>
+        <h1 className="pr-title">{t("billing.build_title")}</h1>
+        <p className="pr-sub">{t("billing.build_sub")}</p>
         {catalog && (
           <BillingToggles
             interval={interval}
@@ -73,12 +77,12 @@ export default function PackageBuilder() {
         )}
       </section>
 
-      {loading && <LogoLoader variant="section" label="Loading prices…" />}
-      {error && <div className="adm-notice adm-notice-danger">Features couldn't be loaded. Please try again in a moment.</div>}
+      {loading && <LogoLoader variant="section" label={t("billing.loading_prices")} />}
+      {error && <div className="adm-notice adm-notice-danger">{t("billing.features_error")}</div>}
 
       {catalog && (
         <div className="pb-grid">
-          <section className="pb-options" aria-label="Features">
+          <section className="pb-options" aria-label={t("billing.features")}>
             {options.map((f) => {
               const on = keys.includes(f.key);
               const full = !on && keys.length >= max;
@@ -91,65 +95,69 @@ export default function PackageBuilder() {
                     <span className="pr-muted pb-option-desc">{f.description}</span>
                   </span>
                   <span className="pb-option-price">
-                    {money(featurePrice(f, cur), cur)}
-                    <span className="pr-price-per"> /mo</span>
+                    {m(featurePrice(f, cur), cur)}
+                    <span className="pr-price-per"> {t("billing.per_mo_short")}</span>
                   </span>
                   <span className="pb-check" aria-hidden="true">{on && <Icon name="check" size={14} />}</span>
                 </label>
               );
             })}
-            {keys.length >= max && <p className="pr-muted">A custom package can have up to {max} features.</p>}
+            {keys.length >= max && <p className="pr-muted">{t("billing.max_features", { n: n(max) })}</p>}
           </section>
 
           <aside className="pb-summary" aria-live="polite">
-            <h2 className="pr-h2">Your package</h2>
-            <ol className="pb-ladder" aria-label="Discounts">
-              {steps.map(([n, pct]) => (
-                <li key={n} className={(n === 4 ? keys.length >= 4 : keys.length === n) ? "pb-ladder-on" : keys.length > n ? "pb-ladder-past" : ""}>
-                  <span>{n === 4 ? "4+" : n} features</span>
-                  <strong>{pct}% off</strong>
+            <h2 className="pr-h2">{t("billing.your_package")}</h2>
+            <ol className="pb-ladder" aria-label={t("billing.discounts")}>
+              {steps.map(([count, pct]) => (
+                <li key={count} className={(count === 4 ? keys.length >= 4 : keys.length === count) ? "pb-ladder-on" : keys.length > count ? "pb-ladder-past" : ""}>
+                  <span>{t("billing.n_features", { n: count === 4 ? `${n(4)}+` : n(count) })}</span>
+                  <strong>{t("billing.pct_off", { n: n(pct) })}</strong>
                 </li>
               ))}
             </ol>
 
             {keys.length === 0 ? (
-              <p className="pr-muted">Pick at least one feature to see the price.</p>
+              <p className="pr-muted">{t("billing.pick_one")}</p>
             ) : (
               <>
                 <ul className="pb-lines">
                   {options.filter((o) => keys.includes(o.key)).map((o) => (
                     <li key={o.key}>
                       <span>{o.name}</span>
-                      <span>{money(featurePrice(o, cur) * (interval === "year" ? Number(catalog.settings.yearly_months) : 1), cur)}</span>
+                      <span>{m(featurePrice(o, cur) * (interval === "year" ? Number(catalog.settings.yearly_months) : 1), cur)}</span>
                     </li>
                   ))}
                   {price.saving > 0 && (
                     <li className="pb-line-save">
-                      <span>Package discount{price.pct ? ` (${price.pct}%)` : ""}{interval === "year" ? " and yearly saving" : ""}</span>
-                      <span>−{money(price.saving, cur)}</span>
+                      <span>{t("billing.pkg_discount")}{price.pct ? ` (${n(price.pct)}%)` : ""}{interval === "year" ? t("billing.and_yearly") : ""}</span>
+                      <span>−{m(price.saving, cur)}</span>
                     </li>
                   )}
                 </ul>
                 <div className="pb-total">
-                  <span className="pr-price-num">{money(price.total, cur)}</span>
+                  <span className="pr-price-num">{m(price.total, cur)}</span>
                   <span className="pr-price-per">{per}</span>
                 </div>
 
                 {better && (
                   <div className="pb-better">
                     <div className="pb-better-text">
-                      <strong>{better.plan.name}</strong> has {better.plan.features.length > keys.length ? "all of this and more" : "the same"} for{" "}
-                      <strong>{money(better.price, cur)}</strong>
-                      {better.price < price.total ? `, ${money(price.total - better.price, cur)} less` : ""}.
+                      {rich(t(better.plan.features.length > keys.length ? "billing.better_more" : "billing.better_same"), {
+                        plan: <strong>{better.plan.name}</strong>,
+                        price: <strong>{m(better.price, cur)}</strong>,
+                      })}
+                      {better.price < price.total ? t("billing.better_less", { x: m(price.total - better.price, cur) }) : ""}
+                      {t("billing.full_stop")}
                       {better.plan.features.length > keys.length && (
                         <span className="pr-muted">
-                          {" "}Adds{" "}
-                          {better.plan.features
-                            .filter((k) => !keys.includes(k))
-                            .map((k) => catalog.features.find((f) => f.key === k)?.name)
-                            .filter(Boolean)
-                            .join(", ")}
-                          .
+                          {" "}
+                          {t("billing.better_adds", {
+                            list: better.plan.features
+                              .filter((k) => !keys.includes(k))
+                              .map((k) => catalog.features.find((f) => f.key === k)?.name)
+                              .filter(Boolean)
+                              .join(", "),
+                          })}
                         </span>
                       )}
                     </div>
@@ -157,7 +165,7 @@ export default function PackageBuilder() {
                       to={checkoutHref(user, `plan=${better.plan.slug}&interval=${interval}&currency=${cur}`)}
                       className="adm-btn adm-btn-primary"
                     >
-                      Choose {better.plan.name}
+                      {t("billing.choose_x", { name: better.plan.name })}
                     </Link>
                   </div>
                 )}
@@ -166,16 +174,16 @@ export default function PackageBuilder() {
                   to={checkoutHref(user, `features=${keys.join(",")}&interval=${interval}&currency=${cur}`)}
                   className={`adm-btn${better ? "" : " adm-btn-primary"} pb-continue`}
                 >
-                  Continue with my package
+                  {t("billing.continue_pkg")}
                 </Link>
-                {!user && <p className="pr-muted pb-note">You'll sign in or sign up first.</p>}
+                {!user && <p className="pr-muted pb-note">{t("billing.signin_first")}</p>}
               </>
             )}
             <p className="pr-muted pb-note">
-              Compare with <Link className="adm-link" to={`/pricing?interval=${interval}`}>ready-made plans</Link>
-              {catalog.plans.find((p) => p.slug === "all-access") &&
-                `: All Access is ${money(planPrice(catalog.plans.find((p) => p.slug === "all-access"), cur, interval), cur)} ${per}`}
-              .
+              {rich(t("billing.compare"), {
+                link: <Link className="adm-link" to={`/pricing?interval=${interval}`}>{t("billing.compare_link")}</Link>,
+                extra: allAccess ? t("billing.compare_all_access", { name: allAccess.name, price: m(planPrice(allAccess, cur, interval), cur), per }) : "",
+              })}
             </p>
           </aside>
         </div>

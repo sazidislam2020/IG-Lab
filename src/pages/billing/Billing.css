@@ -64,6 +64,28 @@
 }
 .pr-sub { color: var(--txt-sec); max-width: 600px; margin: 0 auto 20px; font-size: 15px; }
 .pr-toggles { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+/* Trial offer near the top, so it shows in the first screen on a phone. */
+.pr-trial-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  max-width: 760px;
+  margin: 4px auto 16px;
+  padding: 12px 16px;
+  text-align: left;
+  background: color-mix(in srgb, var(--accent) 9%, var(--card, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 12px;
+}
+.pr-trial-bar-text { display: grid; gap: 2px; min-width: 0; }
+.pr-trial-bar-text strong { font-size: 15px; }
+.pr-trial-bar-text .pr-muted { font-size: 13px; }
+.pr-trial-bar .adm-btn { flex: none; min-height: 44px; }
+.pr-school-contact { margin-top: 12px; }
+.co-own-steps { margin-top: 8px; color: var(--txt-sec); }
+.co-own-steps summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.co-exact { margin: 10px 0 0; font-weight: 600; }
 .pr-need { display: inline-flex; gap: 6px; align-items: center; margin-top: 16px; }
 .pr-loading { text-align: center; color: var(--txt-sec); padding: 40px; }
 .pr-muted { color: var(--txt-sec); margin: 0; }
@@ -363,5 +385,22 @@
 }
 @media (max-width: 520px) {
   .pr-top-actions .adm-btn-ghost:not(.adm-btn-icon) { display: none; }
+  .pr-trial-bar { flex-direction: column; align-items: stretch; }
+  .pr-trial-bar .adm-btn { justify-content: center; }
+  .pr-hero { margin-bottom: 24px; }
   .pr-single { flex-wrap: wrap; }
 }
+@media (max-width: 400px) {
+  .pr-brand-name { display: none; }
+  .pr-top-actions { gap: 6px; }
+}
+
+/* ── Privacy page (pages/Privacy.jsx) ─────────────────── */
+.pv-main { max-width: 760px; }
+.pv-draft { display: block; margin: 0 0 20px; }
+.pv-lede { margin-left: 0; text-align: left; }
+.pv-main .pr-title { text-align: left; }
+.pv-section { margin-top: 28px; }
+.pv-list { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 8px; }
+.pv-text { margin: 8px 0 12px; }
+.pv-updated { margin-top: 36px; font-size: 13px; }

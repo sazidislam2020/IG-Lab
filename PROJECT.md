@@ -188,6 +188,28 @@ and the server enforces it too: course modules, code runs a day, projects, live 
 5. Check as a student: `/pricing` → pick a plan → checkout → submit; as super admin: Admin → Payments → Confirm; then
    the student's `/my-plan` shows the plan, and locked pages open.
 
+## Growth features from the ICP audit (2026-12-05, not pushed)
+
+From [docs/ICP_AUDIT.md](docs/ICP_AUDIT.md): no manual approval, sign-up asks who you are (student, parent, teacher,
+school), class, phone and school; Bangla across the public pages, sign-up, pricing and the app shell (EN/বাংলা button,
+`src/i18n/`); new landing page with a 3D robot arm; `/try` (try every feature without signing up) and a free robot-lab
+taste for Free members; `/schools` with a demo/pilot form, **Admin → Schools** (start a 30-day pilot in one click);
+parent accounts (`/parent`, link a child with the code on the child's Profile page) and weekly parent emails; teacher
+CSV exports; referral partners (`?ref=CODE`, **Admin → Partners**); analytics (**Admin → Growth**), with Meta Pixel and
+Google Analytics loading only after cookie consent; link previews (`og-image.png`); `/privacy` (draft).
+
+### Setup (owner, in this order)
+
+1. Run `supabase/migrations/0030_icp_growth.sql` in the Supabase SQL editor. It approves everyone still waiting and
+   from then on accounts start approved. Tested on a local Postgres (PGlite) with all migrations 0001–0030, not on live data.
+2. Supabase → Authentication → Sign In / Providers → Email: keep **Confirm email** on. That is now the only check.
+3. Redeploy the email function: `supabase functions deploy send-emails` (new `welcome`, `admin_school_request` and
+   `parent_report` emails).
+4. Weekly parent emails (Fridays 10:00 Dhaka): in the SQL editor run
+   `select cron.schedule('parent-reports', '0 4 * * 5', 'select public.queue_parent_reports()');`
+5. Admin → Site settings: check the WhatsApp number (`contact_whatsapp`), add the contact email, and if you run ads,
+   the Meta Pixel ID and GA4 ID. Review `/privacy` (it's marked as a draft).
+
 ## Still open
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list

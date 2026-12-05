@@ -2,20 +2,44 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Ignite Lab - Robotics Education Platform</title>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Ignite Lab: robotics, coding and data skills for students in Bangladesh</title>
+    <meta name="description" content="Program a 3D robot arm, write real code and practise SQL, Sheets, Python and Power BI in your browser. Graded tasks, live classes and certificates for students in Bangladesh. 7-day free trial, pay by bKash." />
+
+    <!-- Link previews (Facebook, WhatsApp, LinkedIn, X) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ignite Lab" />
+    <meta property="og:url" content="https://ig-lab-phi.vercel.app/" />
+    <meta property="og:title" content="Ignite Lab: learn robotics, coding and data by doing it" />
+    <meta property="og:description" content="A 3D robot arm lab, coding labs in 5 languages and data labs for SQL, Sheets, Python and Power BI. For students in Bangladesh. 7-day free trial, pay by bKash." />
+    <meta property="og:image" content="https://ig-lab-phi.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ignite Lab: a 3D robot arm and the headline Learn robotics, coding and data by doing it" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="bn_BD" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ignite Lab: learn robotics, coding and data by doing it" />
+    <meta name="twitter:description" content="A 3D robot arm lab, coding labs and data labs for students in Bangladesh. 7-day free trial, pay by bKash." />
+    <meta name="twitter:image" content="https://ig-lab-phi.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="Ignite Lab: a 3D robot arm and the headline Learn robotics, coding and data by doing it" />
+
     <!-- PWA Meta Tags -->
     <meta name="theme-color" content="#FF6B2B" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Ignite Lab" />
-    <meta name="description" content="The hands-on platform where students write real code, control 3D robots, and master programming through gamified courses — plus built-in labs for SQL, Excel, Python and Power BI." />
     
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     
+    <!-- Fonts: Hind Siliguri for Bangla (Space Grotesk and Inter come from src/index.css) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" /></noscript>
+
     <!-- Preconnect to external APIs -->
     <link rel="preconnect" href="https://eldhuxylyduicwjwofmy.supabase.co" />
     <link rel="preconnect" href="https://ce.judge0.com" />
@@ -45,6 +69,7 @@
       @keyframes boot-spark { from { transform: scale(0) rotate(-120deg); } }
       @keyframes boot-twinkle { 50% { transform: scale(.72) rotate(45deg); } 100% { transform: scale(1) rotate(90deg); } }
       @media (prefers-reduced-motion: reduce) { .boot, .boot * { animation: none !important; } }
+      html[lang="bn"] body, html[lang="bn"] button, html[lang="bn"] input { font-family: "Hind Siliguri", Inter, system-ui, sans-serif; }
     </style>
   </head>
   <body>

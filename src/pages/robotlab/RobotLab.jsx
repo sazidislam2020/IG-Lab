@@ -7,6 +7,8 @@ import JogPanel from "./JogPanel";
 import ProgramPanel from "./ProgramPanel";
 import LessonsPanel from "./LessonsPanel";
 import DataPanel from "./DataPanel";
+import { TasterBanner, TasterLock } from "./TasterBanner";
+import Icon from "../../components/Icon";
 import "./robotlab.css";
 
 const TABS = [
@@ -18,7 +20,10 @@ const TABS = [
 
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : "–");
 
-export default function RobotLab() {
+// taster: the free taste for members without the robot_lab feature (see
+// FeatureGate's taster prop in App.jsx): jogging and lesson 1 work, the rest
+// shows a small lock. Members with the feature never get this prop.
+export default function RobotLab({ taster = false }) {
   const { profile, isAdmin, isTeacher } = useAuth();
   const { colors: t, isDark } = useTheme();
   const host = useRef(null);
@@ -116,6 +121,7 @@ export default function RobotLab() {
           <span>{snap?.estop ? "Release" : "STOP"}</span>
         </button>
       </header>
+      {taster && <TasterBanner />}
 
       <div className="rl-main">
         <section className="rl-stage">
@@ -178,6 +184,9 @@ export default function RobotLab() {
             {TABS.map((x) => (
               <button key={x.id} role="tab" aria-selected={tab === x.id} className={`rl-tab ${tab === x.id ? "is-on" : ""}`} onClick={() => setTab(x.id)}>
                 {x.label}
+                {taster && (x.id === "program" || x.id === "data") && (
+                  <span className="rl-tab-lock"><Icon name="lock" size={12} /><span className="rl-sr"> (locked)</span></span>
+                )}
               </button>
             ))}
           </nav>
@@ -186,10 +195,12 @@ export default function RobotLab() {
               <p className="rl-muted">Loading the robot cell…</p>
             ) : tab === "jog" ? (
               <JogPanel key={snap.armId} lab={lab} snap={snap} />
+            ) : taster && (tab === "program" || tab === "data") ? (
+              <TasterLock what={tab} />
             ) : tab === "program" ? (
               <ProgramPanel key={snap.armId} lab={lab} snap={snap} />
             ) : tab === "lessons" ? (
-              <LessonsPanel key={`${snap.armId}-${profile?.id}`} lab={lab} snap={snap} userId={profile?.id} onOpenTab={setTab} />
+              <LessonsPanel key={`${snap.armId}-${profile?.id}`} lab={lab} snap={snap} userId={profile?.id} onOpenTab={setTab} taster={taster} />
             ) : (
               <DataPanel lab={lab} snap={snap} />
             )}

@@ -46,9 +46,27 @@ import AdminLayout from "./components/admin/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BottomNav from "./components/BottomNav";
 import LogoLoader from "./components/brand/LogoLoader";
+import { supabase } from "./lib/supabase";
+import { LanguageProvider } from "./i18n/LanguageContext";
+import RouteTracker from "./components/RouteTracker";
+import ConsentBanner from "./components/ConsentBanner";
+import Try from "./pages/Try";
+import Schools from "./pages/Schools";
+import Privacy from "./pages/Privacy";
+import ParentDashboard from "./pages/ParentDashboard";
+import AdminSchools from "./pages/admin/AdminSchools";
+import AdminPartners from "./pages/admin/AdminPartners";
+import AdminGrowth from "./pages/admin/AdminGrowth";
 
 // The robot lab pulls in three.js and the Rapier physics engine: load it only when opened.
 const RobotLab = lazy(() => import("./pages/robotlab/RobotLab"));
+
+// Keep the language choice on the profile of a signed-in person.
+function saveLangToProfile(lang) {
+  supabase.auth.getSession().then(({ data }) => {
+    if (data?.session) supabase.rpc("update_my_details", { p: { preferred_lang: lang } }).then(() => {}, () => {});
+  });
+}
 
 // Unknown URL: signed-in users go to the dashboard instead of the public
 // landing page; signed-out visitors see the landing page.
@@ -63,6 +81,8 @@ export default function App() {
     <ErrorBoundary>
     <BrowserRouter>
       <AuthProvider>
+        <LanguageProvider onChange={saveLangToProfile}>
+        <RouteTracker />
         <EntitlementsProvider>
         <ThemeProvider>
         {/* Keyboard/screen-reader skip link; main wraps the routes with
@@ -82,6 +102,9 @@ export default function App() {
           {/* Pricing and the package builder are public */}
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/pricing/build" element={<PackageBuilder />} />
+          <Route path="/try" element={<Try />} />
+          <Route path="/schools" element={<Schools />} />
+          <Route path="/privacy" element={<Privacy />} />
 
           <Route
             path="/tasks/:taskId"
@@ -122,6 +145,7 @@ export default function App() {
             <Route path="/my-plan" element={<MyPlan />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/school" element={<SchoolSeats />} />
+            <Route path="/parent" element={<ParentDashboard />} />
           </Route>
 
           {/* Teacher area — same shell as admin (sidebar + top bar); the
@@ -152,6 +176,9 @@ export default function App() {
             <Route path="/admin" element={<AdminOverview />} />
             <Route path="/admin/courses" element={<AdminCourses />} />
             <Route path="/admin/payments" element={<AdminPayments />} />
+            <Route path="/admin/schools" element={<AdminSchools />} />
+            <Route path="/admin/partners" element={<AdminPartners />} />
+            <Route path="/admin/growth" element={<AdminGrowth />} />
             <Route path="/admin/analytics" element={<AdminAnalytics />} />
             <Route path="/admin/site-settings" element={<SiteSettings />} />
             <Route path="/admin/designs" element={<DesignTemplates />} />
@@ -222,7 +249,16 @@ export default function App() {
             path="/simulation"
             element={
               <ProtectedRoute>
-                <FeatureGate feature="robot_lab" page>
+                <FeatureGate
+                  feature="robot_lab"
+                  page
+                  taster={
+                    // Free members get a taste: lesson 1 and jogging.
+                    <Suspense fallback={<LogoLoader label="Loading the robot lab…" />}>
+                      <RobotLab taster />
+                    </Suspense>
+                  }
+                >
                   <Suspense fallback={<LogoLoader label="Loading the robot lab…" />}>
                     <RobotLab />
                   </Suspense>
@@ -246,8 +282,10 @@ export default function App() {
         </Routes>
         </main>
         <BottomNav />
+        <ConsentBanner />
         </ThemeProvider>
         </EntitlementsProvider>
+        </LanguageProvider>
       </AuthProvider>
     </BrowserRouter>
     </ErrorBoundary>

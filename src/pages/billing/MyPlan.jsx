@@ -4,19 +4,19 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useEntitlements, billingChanged } from "../../contexts/EntitlementsContext";
 import { supabase } from "../../lib/supabase";
 import {
-  useCatalog, money, fmtDate, daysLeft, SOURCE_LABELS, FEATURE_ICONS, FEATURE_LINKS, LIMIT_LABELS, savedCurrency,
+  useCatalog, money, daysLeft, FEATURE_ICONS, FEATURE_LINKS, LIMIT_LABELS, savedCurrency,
 } from "../../lib/billing";
+import { useLang } from "../../i18n/LanguageContext";
+import { track } from "../../lib/analytics";
 import { PageHeader, Button, Badge, Dialog, Field, Skeleton, useToast } from "../../components/admin/ui";
 import { fullDate, timeAgo } from "../../components/admin/format";
 import Icon from "../../components/Icon";
+import { rich } from "./Pricing";
 import "../StudentPages.css";
 import "./Billing.css";
 
-const STATUS = {
-  pending: { tone: "warn", label: "Waiting for confirmation" },
-  approved: { tone: "success", label: "Confirmed" },
-  rejected: { tone: "danger", label: "Not confirmed" },
-};
+const STATUS_TONE = { pending: "warn", approved: "success", rejected: "danger" };
+const SOURCES = ["payment", "trial", "grant", "legacy", "coupon"];
 
 /** Checkout link that buys the same thing again. */
 function renewHref(m, catalog) {
@@ -27,10 +27,21 @@ function renewHref(m, catalog) {
   return `/checkout?features=${(m.features || []).join(",")}&interval=${interval}&currency=${currency}`;
 }
 
+/** Money and dates in the current language. */
+function useFormat() {
+  const { lang, n } = useLang();
+  const mo = (amount, c) => n(money(amount, c));
+  const d = (v) =>
+    v ? new Date(v).toLocaleDateString(lang === "bn" ? "bn-BD" : undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  return { mo, d };
+}
+
 export default function MyPlan() {
   const { user, isApproved } = useAuth();
   const ent = useEntitlements();
   const { catalog } = useCatalog();
+  const { t, n, lang } = useLang();
+  const { mo, d } = useFormat();
   const [params] = useSearchParams();
   const [history, setHistory] = useState(null);
   const [toast, showToast] = useToast();
@@ -49,7 +60,7 @@ export default function MyPlan() {
 
   useEffect(() => {
     ent.refresh(); // usage counts change while using the app
-    if (params.get("trial")) showToast("Your free trial has started. Everything is open.");
+    if (params.get("trial")) showToast(t("billing.trial_started_toast"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -59,22 +70,28 @@ export default function MyPlan() {
     setBusy(false);
     setConfirmCancel(null);
     if (error) return showToast(error.message, "error");
-    showToast(cancel ? `${m.name} won't be renewed. It stays active until ${fmtDate(m.ends_at)}.` : `${m.name} will renew as usual.`);
+    showToast(cancel ? t("billing.wont_renew", { name: m.name, date: d(m.ends_at) }) : t("billing.will_renew", { name: m.name }));
     billingChanged();
   }
 
   async function startTrial() {
+    if (busy) return;
+    setBusy(true);
     const { error } = await supabase.rpc("start_trial");
+    setBusy(false);
     if (error) return showToast(error.message, "error");
-    showToast("Your free trial has started. Everything is open.");
+    track("trial_started", { plan: ent.trial?.plan || "", from: "my_plan" });
+    showToast(t("billing.trial_started_toast"));
     billingChanged();
   }
 
   if (ent.isStaff) {
     return (
       <>
-        <PageHeader title="My plan" />
-        <div className="adm-notice">As staff you have every feature and no limits. <Link className="adm-link" to="/pricing">See plans</Link> as members see them.</div>
+        <PageHeader title={t("billing.my_plan")} />
+        <div className="adm-notice">
+          {rich(t("billing.staff_plan"), { link: <Link className="adm-link" to="/pricing">{t("billing.staff_plan_link")}</Link> })}
+        </div>
         <SchoolSection showToast={showToast} />
       </>
     );
@@ -87,19 +104,25 @@ export default function MyPlan() {
   const others = ent.memberships.filter((m) => !["payment", "legacy", "coupon"].includes(m.source));
   const canTrial = isApproved && ent.trial?.enabled && !ent.trial?.used;
   const missing = sellable.filter((f) => f.key !== "data_reader" && !ent.has(f.key));
+  const sourceLabel = (s) => (SOURCES.includes(s) ? t(`billing.source_${s}`) : s);
+  const itemName = (r) =>
+    r.kind === "certificate"
+      ? t("billing.item_certificate", { course: r.courses?.title || t("billing.course") })
+      : r.kind === "plan"
+        ? t("billing.item_plan", { name: r.plan_name })
+        : r.plan_name;
 
   return (
     <>
       <PageHeader
-        title="My plan"
-        description="What you can use, what it costs, and when it renews."
-        actions={<Button variant="primary" to="/pricing">{ent.hasPaidAccess ? "Change plan" : "See plans"}</Button>}
+        title={t("billing.my_plan")}
+        description={t("billing.my_plan_desc")}
+        actions={<Button variant="primary" to="/pricing">{ent.hasPaidAccess ? t("billing.change_plan") : t("billing.see_plans")}</Button>}
       />
 
       {pending && (
         <div className="adm-notice adm-notice-warn" style={{ marginBottom: 16 }}>
-          Your payment for <strong>{pending.plan_name}</strong> ({money(pending.amount, pending.currency)}) is waiting for an admin to confirm it.
-          We'll email you when it's done.
+          {rich(t("billing.pending_mine"), { name: <strong>{pending.plan_name}</strong>, amount: mo(pending.amount, pending.currency) })}
         </div>
       )}
 
@@ -111,17 +134,17 @@ export default function MyPlan() {
           {ent.memberships.length === 0 && ent.licences.length === 0 ? (
             <section className="mp-card mp-free">
               <div>
-                <div className="mp-kicker">Your plan</div>
-                <h2 className="mp-name">Free</h2>
-                <p className="pr-muted">Free course modules, the Learning Engine library and a few code runs a day.</p>
+                <div className="mp-kicker">{t("billing.your_plan")}</div>
+                <h2 className="mp-name">{t("billing.free")}</h2>
+                <p className="pr-muted">{t("billing.free_short")}</p>
               </div>
               <div className="mp-actions">
                 {canTrial && (
-                  <button type="button" className="adm-btn" onClick={startTrial}>
-                    Try {ent.trial.plan || "everything"} free for {ent.trial.days} days
+                  <button type="button" className="adm-btn" onClick={startTrial} disabled={busy}>
+                    {t("billing.try_plan_free", { plan: ent.trial.plan || t("billing.everything"), days: n(ent.trial.days) })}
                   </button>
                 )}
-                <Button variant="primary" to="/pricing">See plans</Button>
+                <Button variant="primary" to="/pricing">{t("billing.see_plans")}</Button>
               </div>
             </section>
           ) : (
@@ -135,19 +158,19 @@ export default function MyPlan() {
                     <div className="mp-head">
                       <div>
                         <div className="mp-kicker">
-                          {SOURCE_LABELS[m.source] || m.source}
-                          {m.billing_interval !== "none" && ` · ${m.billing_interval === "year" ? "yearly" : "monthly"}`}
+                          {sourceLabel(m.source)}
+                          {m.billing_interval !== "none" && ` · ${m.billing_interval === "year" ? t("billing.yearly_lc") : t("billing.monthly_lc")}`}
                         </div>
                         <h2 className="mp-name">{m.name}</h2>
                       </div>
                       {ended ? (
-                        <Badge tone="danger">Ended, {ent.graceDays} days to renew</Badge>
+                        <Badge tone="danger">{t("billing.ended_renew", { days: n(ent.graceDays) })}</Badge>
                       ) : m.cancel_at_period_end ? (
-                        <Badge tone="warn">Ends {fmtDate(m.ends_at)}</Badge>
+                        <Badge tone="warn">{t("billing.ends_on", { date: d(m.ends_at) })}</Badge>
                       ) : m.ends_at ? (
-                        <Badge tone={left <= 7 ? "warn" : "success"}>{left} day{left === 1 ? "" : "s"} left</Badge>
+                        <Badge tone={left <= 7 ? "warn" : "success"}>{t(left === 1 ? "billing.day_left" : "billing.days_left", { n: n(left) })}</Badge>
                       ) : (
-                        <Badge tone="success">No end date</Badge>
+                        <Badge tone="success">{t("billing.no_end")}</Badge>
                       )}
                     </div>
                     <ul className="mp-feats">
@@ -156,23 +179,25 @@ export default function MyPlan() {
                       ))}
                     </ul>
                     <p className="pr-muted mp-dates">
-                      Started {fmtDate(m.starts_at)}
-                      {m.ends_at && <> · {m.cancel_at_period_end || !isPaid ? "ends" : "renew by"} {fmtDate(m.ends_at)}</>}
-                      {m.amount !== null && m.amount !== undefined && isPaid && <> · paid {money(m.amount, m.currency || "BDT")}</>}
+                      {t("billing.started_on", { date: d(m.starts_at) })}
+                      {m.ends_at && (
+                        <> · {t(m.cancel_at_period_end || !isPaid ? "billing.ends_lc" : "billing.renew_by", { date: d(m.ends_at) })}</>
+                      )}
+                      {m.amount !== null && m.amount !== undefined && isPaid && <> · {t("billing.paid_x", { x: mo(m.amount, m.currency || "BDT") })}</>}
                     </p>
                     {m.note && m.source === "grant" && <p className="pr-muted mp-dates">{m.note}</p>}
                     <div className="mp-actions">
                       {isPaid && (
                         <Link className="adm-btn adm-btn-primary" to={renewHref(m, catalog)}>
-                          {left !== null && left <= 7 ? "Renew now" : "Pay for the next term"}
+                          {left !== null && left <= 7 ? t("billing.renew_now") : t("billing.pay_next_term")}
                         </Link>
                       )}
-                      {m.source === "trial" && <Button variant="primary" to="/pricing">Keep it: choose a plan</Button>}
+                      {m.source === "trial" && <Button variant="primary" to="/pricing">{t("billing.keep_it")}</Button>}
                       {isPaid && !m.cancel_at_period_end && (
-                        <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setConfirmCancel(m)}>Cancel</button>
+                        <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setConfirmCancel(m)}>{t("billing.cancel")}</button>
                       )}
                       {isPaid && m.cancel_at_period_end && (
-                        <button type="button" className="adm-btn" onClick={() => setCancel(m, false)} disabled={busy}>Keep renewing</button>
+                        <button type="button" className="adm-btn" onClick={() => setCancel(m, false)} disabled={busy}>{t("billing.keep_renewing")}</button>
                       )}
                     </div>
                   </section>
@@ -182,12 +207,12 @@ export default function MyPlan() {
                 <section key={l.id} className="mp-card">
                   <div className="mp-head">
                     <div>
-                      <div className="mp-kicker">School seat</div>
-                      <h2 className="mp-name">{l.plan} at {l.name}</h2>
+                      <div className="mp-kicker">{t("billing.school_seat")}</div>
+                      <h2 className="mp-name">{t("billing.plan_at", { plan: l.plan, school: l.name })}</h2>
                     </div>
-                    <Badge tone="success">Until {fmtDate(l.ends_at)}</Badge>
+                    <Badge tone="success">{t("billing.until", { date: d(l.ends_at) })}</Badge>
                   </div>
-                  <p className="pr-muted mp-dates">Joined {fmtDate(l.joined_at)}. Your school pays for this seat.</p>
+                  <p className="pr-muted mp-dates">{t("billing.joined_school", { date: d(l.joined_at) })}</p>
                 </section>
               ))}
             </div>
@@ -197,7 +222,7 @@ export default function MyPlan() {
             <div className="adm-notice" style={{ margin: "12px 0" }}>
               {ent.upcoming.map((m) => (
                 <div key={m.id}>
-                  Next: <strong>{m.name}</strong> starts {fmtDate(m.starts_at)} and runs until {fmtDate(m.ends_at)}.
+                  {rich(t("billing.next_plan"), { name: <strong>{m.name}</strong>, start: d(m.starts_at), end: d(m.ends_at) })}
                 </div>
               ))}
             </div>
@@ -205,7 +230,7 @@ export default function MyPlan() {
 
           {/* Features */}
           <section className="mp-section" aria-labelledby="mp-feat-h">
-            <h2 className="st-day-label" id="mp-feat-h">Your features</h2>
+            <h2 className="st-day-label" id="mp-feat-h">{t("billing.your_features")}</h2>
             <div className="mp-feature-grid">
               {sellable.map((f) => {
                 const on = ent.has(f.key);
@@ -214,9 +239,9 @@ export default function MyPlan() {
                     <span className="mp-feature-icon" aria-hidden="true"><Icon name={on ? FEATURE_ICONS[f.key] || "check" : "lock"} size={16} /></span>
                     <span className="mp-feature-name">{f.name}</span>
                     {on ? (
-                      FEATURE_LINKS[f.key] && <Link className="adm-link" to={FEATURE_LINKS[f.key]}>Open</Link>
+                      FEATURE_LINKS[f.key] && <Link className="adm-link" to={FEATURE_LINKS[f.key]} aria-label={t("billing.open_x", { name: f.name })}>{t("billing.open")}</Link>
                     ) : (
-                      <Link className="adm-link" to={`/pricing?feature=${f.key}`}>Add</Link>
+                      <Link className="adm-link" to={`/pricing?feature=${f.key}`} aria-label={t("billing.add_x", { name: f.name })}>{t("billing.add")}</Link>
                     )}
                   </div>
                 );
@@ -224,27 +249,30 @@ export default function MyPlan() {
             </div>
             {missing.length > 0 && ent.hasPaidAccess && (
               <p className="pr-muted" style={{ marginTop: 8 }}>
-                Want more? <Link className="adm-link" to="/pricing">Upgrade</Link>; the unused days of your plan count towards the new one.
+                {rich(t("billing.want_more"), { link: <Link className="adm-link" to="/pricing">{t("billing.upgrade")}</Link> })}
               </p>
             )}
           </section>
 
           {/* Limits */}
           <section className="mp-section" aria-labelledby="mp-lim-h">
-            <h2 className="st-day-label" id="mp-lim-h">Limits</h2>
+            <h2 className="st-day-label" id="mp-lim-h">{t("billing.limits")}</h2>
             <div className="mp-limits">
-              {Object.entries(LIMIT_LABELS).map(([k, l]) => {
+              {Object.keys(LIMIT_LABELS).map((k) => {
+                const label = t(`billing.limit_${k}`);
                 const max = ent.limit(k);
                 const used = k === "code_runs_per_day" ? ent.usage.code_runs_today : k === "projects" ? ent.usage.projects : null;
                 const pct = max && used !== null ? Math.min(100, Math.round((used / max) * 100)) : 0;
                 return (
                   <div key={k} className="mp-limit">
                     <div className="mp-limit-top">
-                      <span>{l.label}</span>
-                      <strong>{max === null ? "Unlimited" : used !== null ? `${used} of ${max}` : `${max}`}</strong>
+                      <span>{label}</span>
+                      <strong>
+                        {max === null ? t("billing.unlimited") : used !== null ? t("billing.x_of_y", { x: n(used), y: n(max) }) : n(max)}
+                      </strong>
                     </div>
                     {max !== null && used !== null && (
-                      <div className="mp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={used} aria-label={l.label}>
+                      <div className="mp-bar" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={used} aria-label={label}>
                         <span style={{ width: `${pct}%` }} className={pct >= 100 ? "mp-bar-full" : ""} />
                       </div>
                     )}
@@ -260,25 +288,30 @@ export default function MyPlan() {
 
       {history && history.length > 0 && (
         <section className="st-pay-history">
-          <h2 className="st-day-label">Your payments</h2>
+          <h2 className="st-day-label">{t("billing.your_payments")}</h2>
           <div className="adm-table-wrap">
             <table className="adm-table">
               <thead>
-                <tr><th>For</th><th className="adm-cell-right">Amount</th><th>Transaction ID</th><th>Status</th></tr>
+                <tr>
+                  <th>{t("billing.col_for")}</th>
+                  <th className="adm-cell-right">{t("billing.amount")}</th>
+                  <th>{t("billing.trx_id")}</th>
+                  <th>{t("billing.col_status")}</th>
+                </tr>
               </thead>
               <tbody>
                 {history.map((r) => {
-                  const s = STATUS[r.status] || STATUS.pending;
+                  const st = STATUS_TONE[r.status] ? r.status : "pending";
                   return (
                     <tr key={r.id}>
-                      <td className="adm-cell-primary" data-label="For">
-                        <span className="adm-person-name">{r.kind === "certificate" ? `Certificate, ${r.courses?.title || "course"}` : r.kind === "plan" ? `${r.plan_name} plan` : r.plan_name}</span>
-                        <span className="adm-cell-muted" title={fullDate(r.created_at)}> Sent {timeAgo(r.created_at)}</span>
+                      <td className="adm-cell-primary" data-label={t("billing.col_for")}>
+                        <span className="adm-person-name">{itemName(r)}</span>
+                        <span className="adm-cell-muted" title={fullDate(r.created_at)}> {lang === "bn" ? t("billing.sent_on", { date: d(r.created_at) }) : t("billing.sent_ago", { ago: timeAgo(r.created_at) })}</span>
                       </td>
-                      <td className="adm-cell-right tv-num" data-label="Amount">{money(r.amount, r.currency || "BDT")}</td>
-                      <td className="st-pay-mono" data-label="Transaction ID">{r.transaction_id}</td>
-                      <td data-label="Status">
-                        <Badge tone={s.tone}>{s.label}</Badge>
+                      <td className="adm-cell-right tv-num" data-label={t("billing.amount")}>{mo(r.amount, r.currency || "BDT")}</td>
+                      <td className="st-pay-mono" data-label={t("billing.trx_id")}>{r.transaction_id}</td>
+                      <td data-label={t("billing.col_status")}>
+                        <Badge tone={STATUS_TONE[st]}>{t(`billing.status_${st}`)}</Badge>
                         {r.status === "rejected" && r.admin_note && <div className="st-pay-note">{r.admin_note}</div>}
                       </td>
                     </tr>
@@ -292,20 +325,16 @@ export default function MyPlan() {
 
       {confirmCancel && (
         <Dialog
-          title={`Cancel ${confirmCancel.name}?`}
+          title={t("billing.cancel_q", { name: confirmCancel.name })}
           onClose={() => setConfirmCancel(null)}
           footer={
             <>
-              <Button variant="ghost" onClick={() => setConfirmCancel(null)}>Keep my plan</Button>
-              <Button variant="danger" onClick={() => setCancel(confirmCancel, true)} disabled={busy}>Cancel at the end of the term</Button>
+              <Button variant="ghost" onClick={() => setConfirmCancel(null)}>{t("billing.keep_my_plan")}</Button>
+              <Button variant="danger" onClick={() => setCancel(confirmCancel, true)} disabled={busy}>{t("billing.cancel_end_term")}</Button>
             </>
           }
         >
-          <p>
-            You keep everything until <strong>{fmtDate(confirmCancel.ends_at)}</strong>, then move to Free. We won't send renewal reminders.
-            Your projects, progress and certificates stay. Payments already made aren't refunded automatically; reply to any of our emails if
-            you need help.
-          </p>
+          <p>{rich(t("billing.cancel_body"), { date: <strong>{d(confirmCancel.ends_at)}</strong> })}</p>
         </Dialog>
       )}
       {toast}
@@ -317,6 +346,8 @@ export default function MyPlan() {
 function SchoolSection({ showToast }) {
   const ent = useEntitlements();
   const { isApproved } = useAuth();
+  const { t } = useLang();
+  const { d } = useFormat();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(null);
@@ -329,7 +360,7 @@ function SchoolSection({ showToast }) {
     setBusy(false);
     if (error) return showToast(error.message, "error");
     setCode("");
-    showToast(`You have a seat at ${data?.name}. Everything in it is open now.`);
+    showToast(t("billing.joined_toast", { name: data?.name || "" }));
     billingChanged();
   }
 
@@ -338,42 +369,42 @@ function SchoolSection({ showToast }) {
     const { error } = await supabase.rpc("remove_licence_seat", { p_licence: leaving.id, p_user: auth.user.id });
     setLeaving(null);
     if (error) return showToast(error.message, "error");
-    showToast(`You left ${leaving.name}.`);
+    showToast(t("billing.left_toast", { name: leaving.name }));
     billingChanged();
   }
 
   if (ent.isStaff) return null;
   return (
     <section className="mp-section" id="school" aria-labelledby="mp-school-h">
-      <h2 className="st-day-label" id="mp-school-h">School or team</h2>
+      <h2 className="st-day-label" id="mp-school-h">{t("billing.school_or_team")}</h2>
       {ent.licences.map((l) => (
         <div key={l.id} className="mp-school-row">
-          <span>Seat at <strong>{l.name}</strong> ({l.plan}) until {fmtDate(l.ends_at)}</span>
-          <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setLeaving(l)}>Leave</button>
+          <span>{rich(t("billing.seat_at"), { school: <strong>{l.name}</strong>, plan: l.plan, date: d(l.ends_at) })}</span>
+          <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setLeaving(l)}>{t("billing.leave")}</button>
         </div>
       ))}
       <form className="mp-school-form" onSubmit={join}>
-        <Field label="School code" help="Your teacher or school gives you this code.">
+        <Field label={t("billing.school_code")} help={t("billing.school_code_help")}>
           {(id) => (
             <div className="co-coupon-row">
               <input id={id} className="adm-input st-pay-mono" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="AB12CD34" maxLength={20} spellCheck={false} />
-              <button type="submit" className="adm-btn" disabled={busy || !code.trim() || !isApproved}>{busy ? "Joining…" : "Join"}</button>
+              <button type="submit" className="adm-btn" disabled={busy || !code.trim() || !isApproved}>{busy ? t("billing.joining") : t("billing.join")}</button>
             </div>
           )}
         </Field>
       </form>
       {leaving && (
         <Dialog
-          title={`Leave ${leaving.name}?`}
+          title={t("billing.leave_q", { name: leaving.name })}
           onClose={() => setLeaving(null)}
           footer={
             <>
-              <Button variant="ghost" onClick={() => setLeaving(null)}>Stay</Button>
-              <Button variant="danger" onClick={leave}>Leave</Button>
+              <Button variant="ghost" onClick={() => setLeaving(null)}>{t("billing.stay")}</Button>
+              <Button variant="danger" onClick={leave}>{t("billing.leave")}</Button>
             </>
           }
         >
-          <p>You lose what the school seat gives you. You can join again with the code if a seat is free.</p>
+          <p>{t("billing.leave_body")}</p>
         </Dialog>
       )}
     </section>

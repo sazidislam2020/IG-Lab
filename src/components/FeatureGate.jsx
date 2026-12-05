@@ -2,6 +2,7 @@
 // get it: the cheapest plan that has it, a free trial when there is one,
 // and the pricing page. The server applies the same rules (0028).
 import { useState } from "react";
+import { track } from "../lib/analytics";
 import { Link, useNavigate } from "react-router-dom";
 import { useEntitlements, billingChanged } from "../contexts/EntitlementsContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -44,6 +45,7 @@ export function UpgradeCard({ feature, title, message, compact = false, onClose 
     const { error } = await supabase.rpc("start_trial");
     setBusy(false);
     if (error) return setErr(error.message);
+    track("trial_started", { from: `gate_${feature}` });
     billingChanged();
   }
 
@@ -89,8 +91,11 @@ export function UpgradeCard({ feature, title, message, compact = false, onClose 
 /**
  * <FeatureGate feature="robot_lab" page> … </FeatureGate>
  * page: full-screen layout for routes outside the app shell.
+ * taster: optional element shown instead of the upgrade card to someone
+ *   without the feature: a limited free taste (e.g. <RobotLab taster />).
+ *   Members who have the feature always get children, unchanged.
  */
-export default function FeatureGate({ feature, page = false, children }) {
+export default function FeatureGate({ feature, page = false, taster = null, children }) {
   const { loading, has } = useEntitlements();
   const navigate = useNavigate();
 
@@ -103,6 +108,7 @@ export default function FeatureGate({ feature, page = false, children }) {
     );
   }
   if (has(feature)) return children;
+  if (taster) return taster;
 
   if (!page) return <div className="fg-inline"><UpgradeCard feature={feature} /></div>;
   return (

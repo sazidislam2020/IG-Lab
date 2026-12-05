@@ -4,6 +4,9 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { supabase } from "../lib/supabase";
 import LogoMark from "../components/brand/LogoMark";
+import ContactButtons from "../components/ContactButtons";
+import LanguageSwitch from "../i18n/LanguageSwitch";
+import { useLang } from "../i18n/LanguageContext";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -13,8 +16,9 @@ export default function Login() {
   const [resetSent, setResetSent] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const { signIn } = useAuth();
-  const { colors: t } = useTheme();
-  const styles = makeStyles(t);
+  const { colors: th } = useTheme();
+  const { t } = useLang();
+  const styles = makeStyles(th);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   // Only same-site paths, so a link can't send people elsewhere after sign-in.
@@ -30,7 +34,8 @@ export default function Login() {
       await signIn(email, password);
       navigate(safeNext || "/dashboard");
     } catch (err) {
-      setError(err.message || "Failed to sign in");
+      const msg = err.message || "";
+      setError(/confirm/i.test(msg) ? t("auth.not_confirmed") : /invalid/i.test(msg) ? t("auth.login_failed") : msg || t("auth.login_failed"));
     } finally {
       setLoading(false);
     }
@@ -40,7 +45,7 @@ export default function Login() {
     setError("");
     setResetSent(false);
     if (!email || !email.includes("@")) {
-      setError("Enter your email address above first, then click Forgot password.");
+      setError(t("auth.reset_need_email"));
       return;
     }
     setResetBusy(true);
@@ -50,7 +55,7 @@ export default function Login() {
     });
     setResetBusy(false);
     if (resetErr) {
-      setError(resetErr.message || "Could not send the reset email");
+      setError(resetErr.message || t("auth.reset_failed"));
     } else {
       setResetSent(true);
     }
@@ -59,28 +64,31 @@ export default function Login() {
   return (
     <div style={styles.page}>
       <div style={styles.card}>
-        <Link to="/" style={styles.brand}>
-          <LogoMark size={40} style={{ flexShrink: 0 }} />
-          <span>
-            <span style={styles.brandName}>IGNITE LAB</span>
-            <span style={styles.brandTag}>Robotics Education Platform</span>
-          </span>
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+          <Link to="/" style={{ ...styles.brand, marginBottom: 0 }}>
+            <LogoMark size={40} style={{ flexShrink: 0 }} />
+            <span>
+              <span style={styles.brandName}>IGNITE LAB</span>
+              <span style={styles.brandTag}>{t("auth.tagline")}</span>
+            </span>
+          </Link>
+          <LanguageSwitch compact style={{ color: th.txtSec }} />
+        </div>
 
-        <h1 style={styles.title}>Welcome back</h1>
-        <p style={styles.subtitle}>Sign in to continue learning</p>
+        <h1 style={styles.title}>{t("auth.login_title")}</h1>
+        <p style={styles.subtitle}>{t("auth.login_sub")}</p>
 
         {/* Ostad-style segmented Login / Sign up switcher */}
-        <div style={styles.tabs} role="tablist" aria-label="Authentication">
-          <span style={styles.tabActive} role="tab" aria-selected="true">Log in</span>
-          <Link to="/signup" style={styles.tab} role="tab" aria-selected="false">New account</Link>
+        <div style={styles.tabs} role="tablist" aria-label={t("auth.tab_login")}>
+          <span style={styles.tabActive} role="tab" aria-selected="true">{t("auth.tab_login")}</span>
+          <Link to="/signup" style={styles.tab} role="tab" aria-selected="false">{t("auth.tab_new")}</Link>
         </div>
 
         {error && <div style={styles.error} role="alert">{error}</div>}
 
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.field}>
-            <label htmlFor="login-email" style={styles.label}>Email</label>
+            <label htmlFor="login-email" style={styles.label}>{t("auth.email")}</label>
             <input
               id="login-email"
               name="email"
@@ -96,14 +104,14 @@ export default function Login() {
 
           <div style={styles.field}>
             <div style={styles.labelRow}>
-              <label htmlFor="login-password" style={styles.label}>Password</label>
+              <label htmlFor="login-password" style={styles.label}>{t("auth.password")}</label>
               <button
                 type="button"
                 onClick={handleForgotPassword}
                 disabled={resetBusy}
                 style={styles.forgotBtn}
               >
-                {resetBusy ? "Sending..." : "Forgot password?"}
+                {resetBusy ? t("auth.sending") : t("auth.forgot")}
               </button>
             </div>
             <input
@@ -119,8 +127,7 @@ export default function Login() {
             />
             {resetSent && (
               <div style={styles.resetSent} role="status">
-                If an account exists for <strong>{email}</strong>, a reset
-                link is on its way. Check your inbox (and spam folder).
+                {t("auth.reset_sent", { email })}
               </div>
             )}
           </div>
@@ -133,7 +140,7 @@ export default function Login() {
               opacity: loading ? 0.6 : 1,
             }}
           >
-            {loading ? "Signing in..." : "Log in"}
+            {loading ? t("auth.signing_in") : t("auth.log_in")}
             {!loading && (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             )}
@@ -141,23 +148,16 @@ export default function Login() {
         </form>
 
         <p style={styles.footer}>
-          Don't have an account?{" "}
+          {t("auth.no_account")}{" "}
           <Link to="/signup" style={styles.link}>
-            Sign up free
+            {t("auth.sign_up_free")}
           </Link>
         </p>
 
-        <p style={styles.help}>
-          Trouble signing in? WhatsApp{" "}
-          <a
-            href="https://wa.me/8801722200248"
-            target="_blank"
-            rel="noreferrer"
-            style={{ ...styles.link, fontWeight: 600 }}
-          >
-            Md. Sazid Ul Islam (Admin) — 01722200248
-          </a>
-        </p>
+        <div style={{ ...styles.help, color: th.txt }}>
+          <p style={{ margin: "0 0 10px" }}>{t("auth.trouble")}</p>
+          <ContactButtons topic="general" />
+        </div>
       </div>
     </div>
   );

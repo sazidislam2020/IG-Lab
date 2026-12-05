@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
-import { PageHeader, Panel, Button, Badge, EmptyState, Skeleton } from "../components/admin/ui";
+import { PageHeader, Panel, Button, Badge, EmptyState, Skeleton, Dialog, useToast } from "../components/admin/ui";
 import { timeAgo, fullDate, displayName } from "../components/admin/format";
+import { useLang } from "../i18n/LanguageContext";
+import SchoolRequestForm from "../components/SchoolRequestForm";
+import ContactButtons from "../components/ContactButtons";
 import "./TeacherPages.css";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -208,7 +211,100 @@ export default function TeacherDashboard() {
           </Panel>
         </>
       ) : null}
+
+      {!isAdmin && profile?.id && <GrowthCards profile={profile} />}
     </>
+  );
+}
+
+/** "Start a school pilot" and "Your partner link" cards for teachers. */
+function GrowthCards({ profile }) {
+  const { t, n } = useLang();
+  const [pilotOpen, setPilotOpen] = useState(false);
+  const [partners, setPartners] = useState(null);
+  const [toast, showToast] = useToast();
+
+  useEffect(() => {
+    let live = true;
+    supabase.rpc("my_referral_stats").then(({ data, error }) => {
+      if (live) setPartners(error ? [] : Array.isArray(data) ? data : []);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(t("school.tp_link_copied"));
+    } catch {
+      /* clipboard blocked; the link is still selectable */
+    }
+  }
+
+  return (
+    <div className="tv-grid tv-section">
+      <Panel title={t("school.tp_pilot_title")}>
+        <p style={{ margin: "0 0 14px", color: "var(--txt-sec)" }}>{t("school.tp_pilot_body")}</p>
+        <Button variant="primary" onClick={() => setPilotOpen(true)} style={{ minHeight: 44 }}>{t("school.tp_pilot_btn")}</Button>
+      </Panel>
+
+      <Panel title={t("school.tp_partner_title")}>
+        {partners === null ? (
+          <Skeleton height={60} />
+        ) : partners.length === 0 ? (
+          <>
+            <p style={{ margin: "0 0 14px", color: "var(--txt-sec)" }}>{t("school.tp_not_partner")}</p>
+            <ContactButtons topic="general" />
+          </>
+        ) : (
+          partners.map((p) => {
+            const link = `${window.location.origin}/?ref=${encodeURIComponent(p.code)}`;
+            const wa = `https://wa.me/?text=${encodeURIComponent(t("school.tp_share_text", { link }))}`;
+            return (
+              <div key={p.code} style={{ display: "grid", gap: 12 }}>
+                <p style={{ margin: 0, color: "var(--txt-sec)" }}>{t("school.tp_partner_body")}</p>
+                <div className="st-pay-copy">
+                  <span className="st-pay-copy-value" style={{ overflowWrap: "anywhere" }}>{link}</span>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <Button onClick={() => copy(link)} style={{ minHeight: 44 }}>{t("school.tp_copy_link")}</Button>
+                  <a className="adm-btn" href={wa} target="_blank" rel="noreferrer" style={{ minHeight: 44 }}>{t("school.tp_share_wa")}</a>
+                </div>
+                <dl style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, margin: 0 }}>
+                  {[["signups", "tp_signups"], ["trials", "tp_trials"], ["paying", "tp_paying"]].map(([k, label]) => (
+                    <div key={k} style={{ display: "flex", flexDirection: "column-reverse", padding: "10px 12px", border: "1px solid var(--border)", borderRadius: 8, minWidth: 0 }}>
+                      <dt className="tv-kpi-label" style={{ overflowWrap: "anywhere" }}>{t(`school.${label}`)}</dt>
+                      <dd className="tv-kpi-value" style={{ margin: 0, fontSize: 22 }}>{n(p[k] ?? 0)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {p.coupon_code && <p style={{ margin: 0 }}>{t("school.tp_coupon", { code: p.coupon_code })}</p>}
+              </div>
+            );
+          })
+        )}
+      </Panel>
+
+      {pilotOpen && (
+        <Dialog title={t("school.tp_pilot_dialog")} onClose={() => setPilotOpen(false)} width={560}>
+          <SchoolRequestForm
+            compact
+            initialKind="pilot"
+            source="teacher_dashboard"
+            defaults={{
+              name: profile.full_name || "",
+              email: profile.email || "",
+              phone: profile.phone || "",
+              school: profile.school_name || "",
+              role: "teacher",
+            }}
+          />
+        </Dialog>
+      )}
+      {toast}
+    </div>
   );
 }
 
