@@ -1,0 +1,82 @@
+/* Ignite Lab "Spark Bot" logo animations.
+   Used by <LogoMark>/<LogoLoader> and by brand/animation.html (video export).
+   Every element's resting state is the finished logo, so with no animation
+   (reduced motion, old browsers) the full logo shows. */
+
+.ig-mark { display: block; overflow: visible; color: inherit; }
+.ig-mark .ig-head { fill: none; stroke: currentColor; }
+.ig-mark .ig-ant { stroke: currentColor; stroke-linecap: round; }
+.ig-mark .ig-eye { fill: currentColor; transform-box: fill-box; transform-origin: center; }
+.ig-mark .ig-spark { fill: var(--ig-accent, #FF6B2B); transform-box: view-box; transform-origin: 32px 10px; }
+.ig-mark .ig-rays { stroke: var(--ig-accent, #FF6B2B); stroke-width: 2.6; stroke-linecap: round; opacity: 0; }
+.ig-mark .ig-eyes { transform-box: view-box; }
+
+/* ── Intro (about 2 s, plays once) ── */
+.ig-mark--intro .ig-head,
+.ig-mark--loader .ig-head { animation: ig-draw 0.75s cubic-bezier(.6, 0, .2, 1) both; }
+.ig-mark--intro .ig-ant,
+.ig-mark--loader .ig-ant { animation: ig-draw 0.25s ease-out 0.6s both; }
+.ig-mark--intro .ig-spark { animation: ig-spark-in 0.55s cubic-bezier(.3, 1.6, .5, 1) 0.8s both; }
+.ig-mark--intro .ig-rays,
+.ig-mark--loader .ig-rays { stroke-dasharray: 5 30; animation: ig-rays 0.5s ease-out 1.05s both; }
+.ig-mark--intro .ig-eye { animation: ig-eye-open 0.3s ease-out 1.15s both, ig-blink 0.22s ease-in-out 1.75s; }
+
+/* ── Loop (1.8 s, seamless): spark twinkles, eyes look around and blink ── */
+.ig-mark--loop .ig-spark { animation: ig-twinkle 1.8s ease-in-out infinite; }
+.ig-mark--loop .ig-eyes { animation: ig-scan 1.8s ease-in-out infinite; }
+.ig-mark--loop .ig-eye { animation: ig-blink-loop 1.8s ease-in-out infinite; }
+
+/* ── Loader: the intro, then the loop ── */
+.ig-mark--loader .ig-spark { animation: ig-spark-in 0.55s cubic-bezier(.3, 1.6, .5, 1) 0.8s both, ig-twinkle 1.8s ease-in-out 2s infinite; }
+.ig-mark--loader .ig-eye { animation: ig-eye-open 0.3s ease-out 1.15s both, ig-blink-loop 1.8s ease-in-out 2s infinite; }
+.ig-mark--loader .ig-eyes { animation: ig-scan 1.8s ease-in-out 2s infinite; }
+
+/* The dash pattern is dropped on the last frame so no seam shows where the outline starts and ends. */
+@keyframes ig-draw {
+  0% { stroke-dasharray: 100; stroke-dashoffset: 100; }
+  99.9% { stroke-dasharray: 100; stroke-dashoffset: 0; }
+  100% { stroke-dasharray: none; stroke-dashoffset: 0; }
+}
+@keyframes ig-spark-in {
+  from { transform: scale(0) rotate(-120deg); }
+  to { transform: scale(1) rotate(0deg); }
+}
+@keyframes ig-rays {
+  0% { opacity: 1; stroke-dashoffset: 5; }
+  100% { opacity: 0; stroke-dashoffset: -9; }
+}
+@keyframes ig-eye-open { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes ig-blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
+@keyframes ig-twinkle {
+  0% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(0.72) rotate(45deg); }
+  100% { transform: scale(1) rotate(90deg); }
+}
+@keyframes ig-scan {
+  0%, 12% { transform: translateX(0); }
+  30%, 42% { transform: translateX(-3px); }
+  62%, 74% { transform: translateX(3px); }
+  90%, 100% { transform: translateX(0); }
+}
+@keyframes ig-blink-loop {
+  0%, 84%, 100% { transform: scaleY(1); }
+  90% { transform: scaleY(0.1); }
+}
+
+/* ── Full-page / section loader layout ── */
+.ig-loader {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 24px; color: var(--txt, var(--text, #18181B)); text-align: center;
+  /* A fast load never shows a flash of the loader. */
+  animation: ig-fade-in 0.2s ease-out 0.15s both;
+}
+.ig-loader--page { min-height: 100vh; min-height: 100dvh; background: var(--bg, #FAFAFA); }
+.ig-loader--section { min-height: 240px; }
+.ig-loader--overlay { position: absolute; inset: 0; z-index: 1; background: var(--bg, #FAFAFA); }
+.ig-loader__label { font: 500 13px/1.4 'Inter', system-ui, sans-serif; color: var(--txt-dim, var(--text-dim, #6B7280)); letter-spacing: 0.01em; }
+@keyframes ig-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-mark *, .ig-loader { animation: none !important; }
+  .ig-mark .ig-rays { opacity: 0; }
+}

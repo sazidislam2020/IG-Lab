@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useEntitlements } from "../contexts/EntitlementsContext";
 import Icon from "../components/Icon";
+import LogoLoader from "../components/brand/LogoLoader";
 
 // The bundled Learning Engine (scripts/build-learning-engine.mjs copies
 // ../learning-engine/dist here). Its assets use a relative base, so this URL
@@ -124,10 +125,7 @@ export default function Learn() {
 
       <div style={styles.frameArea}>
         {!loaded && (
-          <div style={styles.loader}>
-            <span style={styles.spinner} />
-            <span style={styles.loaderTxt}>Loading learning engine…</span>
-          </div>
+          <LogoLoader variant="overlay" label="Loading the Learning Engine…" />
         )}
         <iframe
           key={loadKey}
@@ -215,28 +213,5 @@ const makeStyles = (t) => ({
     height: "100%",
     border: "none",
     transition: "opacity 0.25s",
-  },
-  loader: {
-    position: "absolute",
-    inset: 0,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
-    background: t.bg,
-    zIndex: 1,
-  },
-  spinner: {
-    width: 28,
-    height: 28,
-    borderRadius: "50%",
-    border: `3px solid ${t.border}`,
-    borderTopColor: t.accent,
-    animation: "ign-spin 0.8s linear infinite",
-  },
-  loaderTxt: {
-    fontSize: 13,
-    color: t.txtDim,
   },
 });

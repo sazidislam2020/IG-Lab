@@ -45,6 +45,7 @@ import AdminOverview from "./pages/admin/AdminOverview";
 import AdminLayout from "./components/admin/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BottomNav from "./components/BottomNav";
+import LogoLoader from "./components/brand/LogoLoader";
 
 // The robot lab pulls in three.js and the Rapier physics engine: load it only when opened.
 const RobotLab = lazy(() => import("./pages/robotlab/RobotLab"));
@@ -53,7 +54,7 @@ const RobotLab = lazy(() => import("./pages/robotlab/RobotLab"));
 // landing page; signed-out visitors see the landing page.
 function FallbackRoute() {
   const { user, loading } = useAuth();
-  if (loading) return null;
+  if (loading) return <LogoLoader />;
   return user ? <Navigate to="/dashboard" replace /> : <Landing />;
 }
 
@@ -222,7 +223,7 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <FeatureGate feature="robot_lab" page>
-                  <Suspense fallback={<div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#888" }}>Loading the robot lab…</div>}>
+                  <Suspense fallback={<LogoLoader label="Loading the robot lab…" />}>
                     <RobotLab />
                   </Suspense>
                 </FeatureGate>

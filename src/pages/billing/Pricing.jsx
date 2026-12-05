@@ -8,6 +8,7 @@ import {
 } from "../../lib/billing";
 import Icon from "../../components/Icon";
 import PricingShell, { BillingToggles } from "./PricingShell";
+import LogoLoader from "../../components/brand/LogoLoader";
 
 export function checkoutHref(user, query) {
   const target = `/checkout?${query}`;
@@ -86,7 +87,7 @@ export default function Pricing() {
         )}
       </section>
 
-      {loading && <div className="pr-loading">Loading plans…</div>}
+      {loading && <LogoLoader variant="section" label="Loading plans…" />}
       {error && (
         <div className="adm-notice adm-notice-danger">Plans couldn't be loaded. Please try again in a moment.</div>
       )}

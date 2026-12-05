@@ -2,6 +2,7 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import AdminContact from "./AdminContact";
+import LogoLoader from "./brand/LogoLoader";
 
 export default function ProtectedRoute({ children, requiredRole }) {
   const { user, profile, loading, signOut } = useAuth();
@@ -10,10 +11,7 @@ export default function ProtectedRoute({ children, requiredRole }) {
 
   if (loading) {
     return (
-      <div style={styles.loading}>
-        <div style={styles.spinner} />
-        <p>Loading...</p>
-      </div>
+      <LogoLoader />
     );
   }
 
@@ -96,25 +94,6 @@ export default function ProtectedRoute({ children, requiredRole }) {
 }
 
 const makeStyles = (t) => ({
-  loading: {
-    minHeight: "100vh",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    background: t.bg,
-    color: t.txt,
-    fontFamily: "Inter, system-ui, sans-serif",
-    gap: 16,
-  },
-  spinner: {
-    width: 32,
-    height: 32,
-    border: "3px solid rgba(255,90,31,0.2)",
-    borderTopColor: "#FF6B2B",
-    borderRadius: "50%",
-    animation: "spin 0.8s linear infinite",
-  },
   pending: {
     minHeight: "100vh",
     display: "flex",

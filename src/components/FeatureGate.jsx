@@ -9,6 +9,7 @@ import { supabase } from "../lib/supabase";
 import { useCatalog, cheapestPlanWith, money, savedCurrency, FEATURE_ICONS } from "../lib/billing";
 import Icon from "./Icon";
 import "./FeatureGate.css";
+import LogoLoader from "./brand/LogoLoader";
 
 const FALLBACK_NAMES = {
   courses: "Courses",
@@ -94,8 +95,9 @@ export default function FeatureGate({ feature, page = false, children }) {
   const navigate = useNavigate();
 
   if (loading) {
+    if (page) return <LogoLoader label="Checking your plan…" />;
     return (
-      <div className={page ? "fg-page" : "fg-inline"}>
+      <div className="fg-inline">
         <div className="fg-spinner" aria-label="Checking your plan" />
       </div>
     );

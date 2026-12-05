@@ -7,6 +7,7 @@ import {
 import Icon from "../../components/Icon";
 import PricingShell, { BillingToggles } from "./PricingShell";
 import { checkoutHref } from "./Pricing";
+import LogoLoader from "../../components/brand/LogoLoader";
 
 export default function PackageBuilder() {
   const { user } = useAuth();
@@ -72,7 +73,7 @@ export default function PackageBuilder() {
         )}
       </section>
 
-      {loading && <div className="pr-loading">Loading…</div>}
+      {loading && <LogoLoader variant="section" label="Loading prices…" />}
       {error && <div className="adm-notice adm-notice-danger">Features couldn't be loaded. Please try again in a moment.</div>}
 
       {catalog && (

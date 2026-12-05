@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { TEMPLATES, getMonacoLang, buildFileTree } from "../lib/projectTemplates";
 import { useTheme } from "../contexts/ThemeContext";
 import Icon from "../components/Icon";
+import LogoLoader from "../components/brand/LogoLoader";
 
 export default function ProjectEditor() {
   const { projectId } = useParams();
@@ -389,7 +390,7 @@ export default function ProjectEditor() {
   }
 
   if (!project) {
-    return <div style={{ ...S.page, display: "flex", alignItems: "center", justifyContent: "center", color: t.txtDim }}>Loading...</div>;
+    return <LogoLoader label="Opening your project…" />;
   }
 
   const template = TEMPLATES[project.stack];

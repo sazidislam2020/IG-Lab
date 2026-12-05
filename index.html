@@ -14,17 +14,50 @@
     
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.svg" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     
     <!-- Preconnect to external APIs -->
     <link rel="preconnect" href="https://eldhuxylyduicwjwofmy.supabase.co" />
     <link rel="preconnect" href="https://ce.judge0.com" />
     
     <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="/icons/icon-192.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- First paint: the animated logo shows until React replaces #root.
+         Same drawing and timing as src/components/brand/logo.css. -->
+    <script>
+      try { if (localStorage.getItem("ignite-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (e) { /* no storage */ }
+    </script>
+    <style>
+      html, body { margin: 0; background: #FAFAFA; color: #18181B; }
+      html[data-theme="dark"], html[data-theme="dark"] body { background: #09090B; color: #FAFAFA; }
+      .boot { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; animation: boot-in .2s ease-out .15s both; }
+      .boot svg { width: 72px; height: 72px; overflow: visible; }
+      .boot .h { fill: none; stroke: currentColor; stroke-width: 5; animation: boot-draw .75s cubic-bezier(.6,0,.2,1) both; }
+      .boot .a { stroke: currentColor; stroke-width: 5; stroke-linecap: round; animation: boot-draw .25s ease-out .6s both; }
+      .boot .e { fill: currentColor; transform-box: fill-box; transform-origin: center; animation: boot-open .3s ease-out 1.15s both, boot-blink 1.8s ease-in-out 2s infinite; }
+      .boot .s { fill: #FF6B2B; transform-box: view-box; transform-origin: 32px 10px; animation: boot-spark .55s cubic-bezier(.3,1.6,.5,1) .8s both, boot-twinkle 1.8s ease-in-out 2s infinite; }
+      @keyframes boot-in { from { opacity: 0; } }
+      @keyframes boot-draw { 0% { stroke-dasharray: 100; stroke-dashoffset: 100; } 99.9% { stroke-dasharray: 100; stroke-dashoffset: 0; } 100% { stroke-dasharray: none; } }
+      @keyframes boot-open { from { transform: scaleY(0); } }
+      @keyframes boot-blink { 0%, 84%, 100% { transform: scaleY(1); } 90% { transform: scaleY(.1); } }
+      @keyframes boot-spark { from { transform: scale(0) rotate(-120deg); } }
+      @keyframes boot-twinkle { 50% { transform: scale(.72) rotate(45deg); } 100% { transform: scale(1) rotate(90deg); } }
+      @media (prefers-reduced-motion: reduce) { .boot, .boot * { animation: none !important; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot" role="status" aria-label="Loading Ignite Lab">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect class="h" pathLength="100" x="9.5" y="24.5" width="45" height="33" rx="11"/>
+          <line class="a" pathLength="100" x1="32" y1="24" x2="32" y2="17.5"/>
+          <circle class="e" cx="24" cy="41" r="4.5"/><circle class="e" cx="40" cy="41" r="4.5"/>
+          <path class="s" d="M32 1C32.9 7.3 34.7 9.1 41 10C34.7 10.9 32.9 12.7 32 19C31.1 12.7 29.3 10.9 23 10C29.3 9.1 31.1 7.3 32 1Z"/>
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
     
     <!-- Register Service Worker -->
@@ -37,8 +70,5 @@
         });
       }
     </script>
-    <style>
-      @keyframes ign-spin { to { transform: rotate(360deg); } }
-    </style>
   </body>
 </html>

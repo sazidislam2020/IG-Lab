@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 import { useTheme } from "../contexts/ThemeContext";
 import Icon from "../components/Icon";
 import { UpgradeCard } from "../components/FeatureGate";
+import LogoLoader from "../components/brand/LogoLoader";
 
 export default function LiveClassRoom() {
   const { classId } = useParams();
@@ -142,9 +143,7 @@ export default function LiveClassRoom() {
 
   if (loading) {
     return (
-      <div style={S.page}>
-        <div style={S.center}>Loading class...</div>
-      </div>
+      <LogoLoader label="Joining the class…" />
     );
   }
 
