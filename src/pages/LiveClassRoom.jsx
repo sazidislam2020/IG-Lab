@@ -94,7 +94,10 @@ export default function LiveClassRoom() {
 
     // The server refuses the join when the month's live classes are used up.
     if (attErr && /upgrade:live_classes/.test(attErr.hint || "") || /Live classes to join more/.test(attErr?.message || "")) {
-      setLimitMsg(attErr.message);
+      const n = Number(attErr.message.match(/\d+/)?.[0]) || 1;
+      setLimitMsg(
+        `Your plan includes ${n} live class${n === 1 ? "" : "es"} a month, and you've used ${n === 1 ? "it" : "them"}. Add Live classes to join every class.`,
+      );
       return;
     }
     if (attErr) console.error("Attendance error:", attErr);

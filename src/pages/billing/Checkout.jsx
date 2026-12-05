@@ -216,7 +216,7 @@ export default function Checkout() {
                       <div className="co-coupon-row">
                         <input id={id} className="adm-input" value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())} placeholder="Optional" autoCapitalize="characters" spellCheck={false} />
                         <button type="submit" className="adm-btn" disabled={!couponInput.trim() && !coupon}>
-                          {couponInput.trim() ? "Apply" : "Remove"}
+                          {!couponInput.trim() && coupon ? "Remove" : "Apply"}
                         </button>
                       </div>
                     )}

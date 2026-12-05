@@ -135,6 +135,8 @@ export default function ProjectsPage() {
       {creating && (
         <NewProject
           userId={profile.id}
+          atLimit={atLimit}
+          maxProjects={maxProjects}
           onClose={() => setCreating(false)}
           onCreated={(id) => navigate(`/projects/${id}`)}
         />
@@ -159,7 +161,10 @@ export default function ProjectsPage() {
   );
 }
 
-function NewProject({ userId, onClose, onCreated }) {
+const projectLimitText = (n) =>
+  `Your plan includes ${n} project${n === 1 ? "" : "s"}. Add Code Lab for unlimited projects, or delete a project you don't need.`;
+
+function NewProject({ userId, atLimit, maxProjects, onClose, onCreated }) {
   const [name, setName] = useState("");
   const [stack, setStack] = useState("html");
   const [busy, setBusy] = useState(false);
@@ -194,6 +199,15 @@ function NewProject({ userId, onClose, onCreated }) {
     onCreated(project.id);
   }
 
+  // Already at the plan's limit: say so up front instead of after the form.
+  if (atLimit) {
+    return (
+      <Dialog title="New project" onClose={onClose} width={560} footer={<Button onClick={onClose}>Close</Button>}>
+        <UpgradeCard feature="code_lab" compact title="You've reached your plan's projects" message={projectLimitText(maxProjects)} />
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog
       title="New project"
@@ -224,7 +238,12 @@ function NewProject({ userId, onClose, onCreated }) {
         </fieldset>
         {error && /Upgrade to Code Lab/.test(error) ? (
           <div style={{ marginTop: 12 }}>
-            <UpgradeCard feature="code_lab" compact title="You've reached your plan's projects" message={error} />
+            <UpgradeCard
+              feature="code_lab"
+              compact
+              title="You've reached your plan's projects"
+              message={projectLimitText(Number(error.match(/\d+/)?.[0]) || maxProjects || 1)}
+            />
           </div>
         ) : error ? (
           <div className="adm-notice adm-notice-danger" style={{ marginTop: 12 }}>{error}</div>
