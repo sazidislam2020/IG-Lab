@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import Icon from "../../components/Icon";
 import "./Billing.css";
+import LogoMark from "../../components/brand/LogoMark";
 
 export default function PricingShell({ children }) {
   const { user, isAdmin, isTeacher } = useAuth();
@@ -14,7 +15,7 @@ export default function PricingShell({ children }) {
     <div className="pr-page">
       <header className="pr-top">
         <Link to={user ? home : "/"} className="pr-brand">
-          <span className="pr-brand-mark" aria-hidden="true" />
+          <LogoMark size={26} className="pr-brand-mark" />
           Ignite Lab
         </Link>
         <nav className="pr-top-nav" aria-label="Pricing">

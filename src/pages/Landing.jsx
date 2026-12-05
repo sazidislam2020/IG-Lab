@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { loadCatalog, money } from "../lib/billing";
 import { useTheme } from "../contexts/ThemeContext";
+import LogoMark from "../components/brand/LogoMark";
 
 /* ═══════════════════════════════════════════════════════════════════════
    IGNITE LAB — Landing Page v3
@@ -145,11 +146,7 @@ function Nav({ S, TC }) {
           pointerEvents: "auto", transition: "all 0.4s " + T.ease,
         }}>
           <Link to="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-            <div style={{ width: 28, height: 28, borderRadius: 8, background: `linear-gradient(135deg, ${T.accent}, ${T.accentDark})`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-              </svg>
-            </div>
+            <LogoMark size={30} style={{ color: TC.txt, flexShrink: 0 }} />
             <span style={{ fontFamily: T.fontDisplay, fontSize: 16, fontWeight: 700, color: TC.txt, letterSpacing: "-0.03em" }}>{S.site_name}</span>
           </Link>
           <div className="desktop-nav" style={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -517,10 +514,8 @@ function Footer({ S, TC }) {
         <div className="footer-grid" style={{ display: "flex", justifyContent: "space-between", gap: 48, marginBottom: 40, flexWrap: "wrap" }}>
           <div style={{ maxWidth: 280 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-              <div style={{ width: 24, height: 24, borderRadius: 6, background: `linear-gradient(135deg, ${T.accent}, ${T.accentDark})`, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              </div>
-              <span style={{ fontFamily: T.fontDisplay, fontSize: 14, fontWeight: 700, letterSpacing: "0.05em", color: T.txt }}>{S.site_name}</span>
+              <LogoMark size={26} style={{ color: c.txt, flexShrink: 0 }} />
+              <span style={{ fontFamily: T.fontDisplay, fontSize: 14, fontWeight: 700, letterSpacing: "0.05em", color: c.txt }}>{S.site_name}</span>
             </div>
             <p style={{ fontFamily: T.fontBody, fontSize: 13, lineHeight: 1.6, color: T.txtDim }}>{S.footer_description}</p>
           </div>

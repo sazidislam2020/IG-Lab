@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTheme } from "../contexts/ThemeContext";
 import { supabase } from "../lib/supabase";
+import LogoMark from "../components/brand/LogoMark";
 
 /**
  * ResetPassword — landing page for the "Forgot password?" email link.
@@ -76,9 +77,7 @@ export default function ResetPassword() {
     <div style={styles.page}>
       <div style={styles.card}>
         <Link to="/" style={styles.brand}>
-          <span style={styles.brandMark}>
-            <span style={styles.spark} />
-          </span>
+          <LogoMark size={40} style={{ flexShrink: 0 }} />
           <span>
             <span style={styles.brandName}>IGNITE LAB</span>
             <span style={styles.brandTag}>Robotics Education Platform</span>
@@ -185,29 +184,13 @@ const makeStyles = (t) => {
       boxShadow: isLight ? t.shadow : "none",
     },
     brand: {
+      color: t.txt,
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
       gap: 10,
       marginBottom: 28,
       textDecoration: "none",
-    },
-    brandMark: {
-      width: 38,
-      height: 38,
-      borderRadius: 11,
-      background: `linear-gradient(135deg, ${t.accent}, #E85D1A)`,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      flexShrink: 0,
-    },
-    spark: {
-      width: 12,
-      height: 12,
-      background: "#fff",
-      borderRadius: 2,
-      transform: "rotate(45deg)",
     },
     brandName: {
       display: "block",

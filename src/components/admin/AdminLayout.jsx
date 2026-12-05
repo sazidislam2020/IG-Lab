@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import Icon from "../Icon";
 import SearchModal from "../SearchModal";
 import "./admin.css";
+import LogoMark from "../brand/LogoMark";
 
 // Sidebar sections. `superOnly` items mirror the super_admin route guards in
 // App.jsx, so a plain admin never sees a link that would bounce them.
@@ -226,7 +227,7 @@ export default function AdminLayout() {
     <div className={`adm-shell${open ? " adm-shell-open" : ""}${isStaff ? "" : " adm-shell-student"}`}>
       <aside className="adm-sidebar" aria-label="Main navigation">
         <NavLink to={home} className="adm-brand">
-          <span className="adm-brand-mark" aria-hidden="true" />
+          <LogoMark size={26} className="adm-brand-mark" />
           IGNITE LAB
           <span className="adm-brand-role">{roleLabel}</span>
         </NavLink>
