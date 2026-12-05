@@ -16,6 +16,11 @@ export default function BottomNav() {
   // The admin area has its own navigation (sidebar / mobile drawer).
   if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) return null;
   if (location.pathname === "/teacher" || location.pathname.startsWith("/teacher/")) return null;
+  // Staff use the sidebar shell's menu on the shared pages too; students keep
+  // this bar everywhere so phone navigation stays the same across the app.
+  const SHELL = ["/dashboard", "/courses", "/leaderboard", "/profile"];
+  const inShell = SHELL.some((p) => location.pathname === p || location.pathname.startsWith(p + "/"));
+  if (inShell && (isTeacher || isAdmin || isSuperAdmin)) return null;
 
   // Hide on PC (wider than 768px) — use CSS media query
   const isMobile = window.innerWidth <= 768;

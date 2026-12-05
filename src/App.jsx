@@ -68,34 +68,6 @@ export default function App() {
           {/* Password-reset link target (recovery session, not gated) */}
           <Route path="/reset-password" element={<ResetPassword />} />
 
-          {/* Protected routes - any authenticated, approved user */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Learning routes */}
-          <Route
-            path="/courses"
-            element={
-              <ProtectedRoute>
-                <CoursesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/courses/:courseId"
-            element={
-              <ProtectedRoute>
-                <CourseDetailPage />
-              </ProtectedRoute>
-            }
-          />
-
           <Route
             path="/tasks/:taskId"
             element={
@@ -115,25 +87,21 @@ export default function App() {
             }
           />
 
-          {/* Leaderboard */}
+          {/* Signed-in home, courses, leaderboard and profile share the
+              sidebar shell; it shows each role its own navigation. */}
           <Route
-            path="/leaderboard"
             element={
               <ProtectedRoute>
-                <Leaderboard />
+                <AdminLayout />
               </ProtectedRoute>
             }
-          />
-
-          {/* Student Profile */}
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <StudentProfile />
-              </ProtectedRoute>
-            }
-          />
+          >
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/courses" element={<CoursesPage />} />
+            <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+            <Route path="/leaderboard" element={<Leaderboard />} />
+            <Route path="/profile" element={<StudentProfile />} />
+          </Route>
 
           {/* Teacher area — same shell as admin (sidebar + top bar); the
               layout shows teacher navigation to teachers, admin navigation

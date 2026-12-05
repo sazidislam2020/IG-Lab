@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { supabase } from "../../lib/supabase";
 import Icon from "../Icon";
+import SearchModal from "../SearchModal";
 import "./admin.css";
 
 // Sidebar sections. `superOnly` items mirror the super_admin route guards in
@@ -66,8 +67,45 @@ const TEACHER_NAV = [
   },
 ];
 
+// Students: learning first, then practice tools, then people.
+const STUDENT_NAV = [
+  {
+    items: [{ to: "/dashboard", label: "Home", icon: "home", end: true }],
+  },
+  {
+    heading: "Learn",
+    items: [
+      { to: "/courses", label: "Courses", icon: "book" },
+      { to: "/classes", label: "Live classes", icon: "video" },
+      { to: "/learn", label: "Learning engine", icon: "bolt" },
+    ],
+  },
+  {
+    heading: "Practice",
+    items: [
+      { to: "/sandbox", label: "Code sandbox", icon: "code" },
+      { to: "/projects", label: "Projects", icon: "folder" },
+      { to: "/simulation", label: "Robot lab", icon: "play" },
+    ],
+  },
+  {
+    heading: "You",
+    items: [
+      { to: "/leaderboard", label: "Leaderboard", icon: "award" },
+      { to: "/profile", label: "Profile", icon: "user" },
+    ],
+  },
+];
+
+// Pages every role can open inside this shell, for the top bar title.
+const SHARED_TITLES = [
+  { to: "/leaderboard", label: "Leaderboard" },
+  { to: "/profile", label: "Profile" },
+  { to: "/courses", label: "Courses" },
+];
+
 function pageTitle(pathname, nav) {
-  for (const list of [nav, NAV, TEACHER_NAV]) {
+  for (const list of [nav, NAV, TEACHER_NAV, [{ items: SHARED_TITLES }]]) {
     for (const group of list) {
       for (const item of group.items) {
         if (item.end ? pathname === item.to : pathname.startsWith(item.to)) return item.label;
@@ -78,14 +116,30 @@ function pageTitle(pathname, nav) {
 }
 
 export default function AdminLayout() {
-  const { user, profile, isAdmin, isSuperAdmin, signOut } = useAuth();
-  const nav = isAdmin ? NAV : TEACHER_NAV;
-  const home = isAdmin ? "/admin" : "/teacher";
+  const { user, profile, isAdmin, isSuperAdmin, isTeacher, signOut } = useAuth();
+  const isStaff = isAdmin || isTeacher;
+  const nav = isAdmin ? NAV : isTeacher ? TEACHER_NAV : STUDENT_NAV;
+  const home = isAdmin ? "/admin" : isTeacher ? "/teacher" : "/dashboard";
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState({ pending: 0, review: 0 });
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // Ctrl/Cmd+K opens search; Escape closes it.
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.key === "Escape") {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Close the mobile drawer whenever the route changes.
   useEffect(() => {
@@ -106,6 +160,7 @@ export default function AdminLayout() {
   // submissions waiting for a teacher's look (RLS limits teachers to their
   // own students).
   useEffect(() => {
+    if (!isStaff) return undefined;
     let cancelled = false;
     const load = () => {
       if (isSuperAdmin) {
@@ -133,12 +188,12 @@ export default function AdminLayout() {
       cancelled = true;
       window.removeEventListener("admin:counts-changed", load);
     };
-  }, [isSuperAdmin, location.pathname]);
+  }, [isStaff, isSuperAdmin, location.pathname]);
 
   const email = profile?.email || user?.email || "";
-  const name = profile?.full_name?.trim() || email.split("@")[0] || "Admin";
+  const name = profile?.full_name?.trim() || email.split("@")[0] || "You";
   const initial = name.charAt(0).toUpperCase();
-  const roleLabel = isSuperAdmin ? "Super admin" : isAdmin ? "Admin" : "Teacher";
+  const roleLabel = isSuperAdmin ? "Super admin" : isAdmin ? "Admin" : isTeacher ? "Teacher" : "Student";
 
   async function handleSignOut() {
     await signOut();
@@ -146,7 +201,7 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className={`adm-shell${open ? " adm-shell-open" : ""}`}>
+    <div className={`adm-shell${open ? " adm-shell-open" : ""}${isStaff ? "" : " adm-shell-student"}`}>
       <aside className="adm-sidebar" aria-label="Main navigation">
         <NavLink to={home} className="adm-brand">
           <span className="adm-brand-mark" aria-hidden="true" />
@@ -222,9 +277,22 @@ export default function AdminLayout() {
           </button>
           <span className="adm-topbar-title">{pageTitle(location.pathname, nav)}</span>
           <div className="adm-topbar-actions">
-            <a href="/" target="_blank" rel="noopener noreferrer" className="adm-btn adm-btn-ghost">
-              View site
-            </a>
+            <button
+              type="button"
+              className="adm-btn adm-btn-ghost adm-search-btn"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search"
+              title="Search (Ctrl+K)"
+            >
+              <Icon name="search" size={16} />
+              <span className="adm-search-btn-label">Search</span>
+              <kbd className="adm-kbd">Ctrl K</kbd>
+            </button>
+            {isStaff && (
+              <a href="/" target="_blank" rel="noopener noreferrer" className="adm-btn adm-btn-ghost">
+                View site
+              </a>
+            )}
             <button
               type="button"
               className="adm-btn adm-btn-ghost adm-btn-icon"
@@ -240,6 +308,7 @@ export default function AdminLayout() {
         <div className="adm-content">
           <Outlet />
         </div>
+        <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </div>
   );

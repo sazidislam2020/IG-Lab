@@ -403,6 +403,30 @@
   to { background-position: -200% 0; }
 }
 
+/* Top bar search */
+
+.adm-search-btn {
+  gap: 8px;
+  color: var(--txt-sec);
+}
+
+.adm-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--txt-dim);
+}
+
+@media (max-width: 760px) {
+  .adm-search-btn-label,
+  .adm-kbd {
+    display: none;
+  }
+}
+
 /* ── Mobile drawer ───────────────────────────────────── */
 
 .adm-scrim {
@@ -426,6 +450,16 @@
     inset: 0;
     z-index: 35;
     background: rgba(0, 0, 0, 0.4);
+  }
+
+  /* Students also have the phone bottom bar (z-index 1000): the open
+     drawer and its scrim sit above it so the account row stays reachable. */
+  .adm-shell-student.adm-shell-open .adm-sidebar {
+    z-index: 1100;
+  }
+
+  .adm-shell-student.adm-shell-open .adm-scrim {
+    z-index: 1050;
   }
 
   .adm-main {
