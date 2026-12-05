@@ -22,7 +22,9 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `4442c23` Add this `PROJECT.md`
 - `aa72884` Add admin/teacher panel UI audit (`docs/ADMIN_UI_AUDIT.md`)
 - `7132803` Shared admin layout (sidebar + mobile drawer) and new admin Overview at `/admin`
-- the commit that updates this list
+- `e97ac5a` Update this list
+- `aef42f2` Rebuilt admin Users + Site settings pages; checkboxes/selects visible again app-wide; `npm run lint` now covers `.jsx`
+- the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
 
@@ -47,7 +49,7 @@ Agents: do **not** paste tokens or passwords into commands. If the push returns 
 cd "C:\Abir\Ignite Lab\ignite-lab-app-day3"
 git status --short | Select-String -NotMatch '^\?\?'   # should print nothing (only untracked scratch files)
 git log origin/main..main --oneline                     # commits about to go out
-npx eslint src; npm run build                           # both must pass
+npm run lint; npm run build                             # lint: 0 errors (warnings OK); build must pass
 git push origin main
 ```
 
