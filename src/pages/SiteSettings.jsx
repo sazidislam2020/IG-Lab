@@ -27,9 +27,7 @@ const SECTIONS = [
   { key: "cta", label: "Call to action", desc: "The sign-up banner near the bottom of the page." },
   { key: "footer", label: "Footer", desc: "Footer text and links." },
   { key: "theme", label: "Colours", desc: "Brand colours used on the public site." },
-  { key: "lab", label: "Robot lab access", desc: "Who can open the 3D robot simulation." },
-  { key: "learn", label: "Learning engine access", desc: "Who can open the Learning Engine." },
-  { key: "payments", label: "Payments", desc: "Where students send money, and the QR code they scan. Confirm payments under Payments." },
+  { key: "payments", label: "Payments", desc: "Where members send money (taka and US dollars), and the QR code they scan. Who gets which feature is set under Subscriptions." },
 ];
 
 const SELECT_LABELS = {

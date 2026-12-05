@@ -160,6 +160,34 @@ Tested on 2026-12-05 after 0026 was run (as super admin): Admin → Payments wit
 Site settings (test file deleted afterwards). Not yet tested end to end: a real payment from a student, and emails
 (need the functions deployed and the webhook).
 
+## Subscriptions (not pushed yet)
+
+Commits on `main`, not pushed: `e937411` and `b0179dc` (plan in [docs/SUBSCRIPTIONS_PLAN.md](docs/SUBSCRIPTIONS_PLAN.md), migration 0028),
+`9f23461` (all the screens), and the commit that adds this section (plan-ending email, these notes). The Learning Engine
+repo has `0c67d8d` (labs lock without Data Lab); its build is already in `public/learning-engine`.
+
+What it adds: `/pricing` (public), `/pricing/build` (custom package with a live price), `/checkout` (manual bKash, BDT or
+USD), `/my-plan` (renew, cancel, trial, school code, limits, payments), `/school` (licence owners), and
+**Admin → Subscriptions** for super admins (revenue, subscribers with grant and end, plans, features and custom package
+settings, coupons, school licences). Access comes from one place, `my_entitlements()` / `has_feature()` in the database,
+and the server enforces it too: course modules, code runs a day, projects, live classes a month and certificates.
+
+### Setup (owner, in this order)
+
+1. **Run `supabase/migrations/0028_subscriptions.sql`** in the Supabase SQL editor, after 0026. It creates the plan
+   tables, seeds the agreed prices, moves current `user_subscriptions` into `memberships` (nobody loses access) and
+   replaces the old lab and learn "access mode" settings. It was tested on a local Postgres copy, not on live data.
+2. **Admin → Site settings → Payments:** fill in the USD method and details (for example Wise, Payoneer or a bank account) if you
+   take dollars. Without them, USD checkout tells members to pay in taka instead. Prices are edited in Admin → Subscriptions, not here.
+3. **Redeploy `send-emails`** (`supabase functions deploy send-emails`) so it knows the new `plan_ending` email, and the
+   payment emails link to My plan.
+4. **Daily reminders and expiry:** in the SQL editor, enable `pg_cron` once (Database → Extensions) and run
+   `select cron.schedule('renewal-reminders', '0 3 * * *', 'select public.queue_renewal_reminders()');`
+   It emails members 7 days and 1 day before a plan ends and closes plans past their 3-day grace period. Access already
+   stops on time without it; the job only sends emails and tidies up.
+5. Check as a student: `/pricing` → pick a plan → checkout → submit; as super admin: Admin → Payments → Confirm; then
+   the student's `/my-plan` shows the plan, and locked pages open.
+
 ## Still open
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list

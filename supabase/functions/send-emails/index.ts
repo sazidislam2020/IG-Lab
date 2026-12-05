@@ -69,8 +69,8 @@ function render(t: string, d: Record<string, unknown>, site: string): { subject:
       return {
         subject: "Payment confirmed",
         body: `${hi}<p>Your payment is confirmed. ${d.kind === "certificate" ? "Your certificate is unlocked." : "Your plan is active now."}</p>${paymentTable(d)}${button(
-          d.kind === "certificate" ? `${site}/profile` : `${site}/courses`,
-          d.kind === "certificate" ? "See your certificate" : "Go to your courses",
+          d.kind === "certificate" ? `${site}/profile` : `${site}/my-plan`,
+          d.kind === "certificate" ? "See your certificate" : "See my plan",
         )}`,
       };
     case "payment_rejected":
@@ -78,8 +78,21 @@ function render(t: string, d: Record<string, unknown>, site: string): { subject:
         subject: "We couldn't confirm your payment",
         body: `${hi}<p>We couldn't match this payment to one we received.</p>${paymentTable(d)}${
           d.note ? `<p><strong>Reason:</strong> ${esc(d.note)}</p>` : ""
-        }<p>Check the transaction ID and submit it again, or reply to this email for help. No access was changed.</p>${button(`${site}/payment`, "Submit again")}`,
+        }<p>Check the transaction ID and submit it again, or reply to this email for help. No access was changed.</p>${button(
+          d.kind === "certificate" ? `${site}/profile` : `${site}/pricing`,
+          "Submit again",
+        )}`,
       };
+    case "plan_ending": {
+      const days = Number(d.days_left);
+      const when = days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+      return {
+        subject: d.trial ? `Your free trial ends ${when}` : `Your ${String(d.item ?? "plan")} ends ${when}`,
+        body: `${hi}<p>${d.trial ? "Your free trial" : `Your <strong>${esc(d.item)}</strong>`} ends on <strong>${esc(d.ends_at)}</strong>. After that, the paid features lock again. Your projects and progress stay saved.</p><p>${
+          d.trial ? "Pick a plan to keep everything open." : "Renew now and the new period starts when this one ends, so you lose no days."
+        }</p>${button(d.trial ? `${site}/pricing` : `${site}/my-plan`, d.trial ? "See plans" : "Renew")}`,
+      };
+    }
     case "admin_new_signup":
       return {
         subject: `New sign-up: ${String(d.name ?? "")}`,
