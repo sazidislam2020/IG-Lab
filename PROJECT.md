@@ -37,6 +37,8 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `bfabf9b` Rebuilt student pages: Home, Courses, course page, Leaderboard, Profile (all in the shared sidebar shell; search moved to the top bar)
 - `e4304f8` and `f0fbb44` Update this list
 - `c0e1318` Rebuilt Live classes and Projects pages (shared shell; host email no longer shown to students)
+- `bfa45a4` Update this list
+- the host-name commit: `supabase/migrations/0025_host_name_without_email.sql` (**already run on the live DB on 2026-12-05**; 10 classes had the host's email as host_name)
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
@@ -104,7 +106,7 @@ Revenue includes demo-payment rows until a real gateway replaces `activate_demo_
 ## Still open (not in this push)
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). The next change is a DB migration
-(`supabase/migrations/0025_*.sql`, run in the Supabase SQL editor or via `supabase db push`) for these:
+(`supabase/migrations/0026_*.sql`, run in the Supabase SQL editor or via `supabase db push`) for these:
 - students can pass tasks by forging `output` (answers are readable)
 - the 0019 policy "Staff can award points" lets any teacher award points to anyone
 - teachers can edit any course's tasks / `is_free`
