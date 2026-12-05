@@ -28,6 +28,7 @@ const SECTIONS = [
   { key: "theme", label: "Colours", desc: "Brand colours used on the public site." },
   { key: "lab", label: "Robot lab access", desc: "Who can open the 3D robot simulation." },
   { key: "learn", label: "Learning engine access", desc: "Who can open the Learning Engine." },
+  { key: "payments", label: "Payments", desc: "Where students send money, and the QR code they scan. Confirm payments under Payments." },
 ];
 
 const SELECT_LABELS = {
@@ -223,6 +224,8 @@ function SettingField({ setting, value, changed, onChange }) {
             return <textarea id={id} className="adm-textarea" rows={3} value={value} onChange={(e) => onChange(e.target.value)} />;
           case "color":
             return <ColorField id={id} value={value} onChange={onChange} />;
+          case "image":
+            return <ImageField id={id} settingKey={setting.setting_key} value={value} onChange={onChange} />;
           case "select": {
             const opts = (setting.setting_options || "").split("|").filter(Boolean);
             return (
@@ -240,6 +243,47 @@ function SettingField({ setting, value, changed, onChange }) {
         }
       }}
     </Field>
+  );
+}
+
+// Uploads to the public site-assets bucket and stores the public URL.
+// Saved with the rest of the section, like any other field.
+function ImageField({ id, settingKey, value, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return setError("Use a PNG, JPG or WebP image.");
+    if (file.size > 2 * 1024 * 1024) return setError("The image must be 2 MB or smaller.");
+    setBusy(true);
+    setError("");
+    const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+    const path = `${settingKey}/${Date.now()}.${ext}`;
+    const { error: upErr } = await supabase.storage.from("site-assets").upload(path, file, { contentType: file.type });
+    setBusy(false);
+    if (upErr) return setError(`Upload failed: ${upErr.message}`);
+    onChange(supabase.storage.from("site-assets").getPublicUrl(path).data.publicUrl);
+  }
+
+  return (
+    <div className="ss-image">
+      {value ? <img className="ss-image-preview" src={value} alt="" /> : <div className="ss-image-empty">No image</div>}
+      <div className="ss-image-actions">
+        <label className="adm-btn" htmlFor={id}>
+          {busy ? "Uploading…" : value ? "Replace image" : "Upload image"}
+        </label>
+        <input id={id} type="file" accept="image/png,image/jpeg,image/webp" onChange={pick} disabled={busy} className="sr-only" />
+        {value && (
+          <button type="button" className="adm-btn adm-btn-ghost" onClick={() => onChange("")}>
+            Remove
+          </button>
+        )}
+        {error && <span className="ss-image-error">{error}</span>}
+      </div>
+    </div>
   );
 }
 

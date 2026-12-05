@@ -30,6 +30,7 @@ import LiveClassRoom from "./pages/LiveClassRoom";
 import CreateClass from "./pages/CreateClass";
 import SiteSettings from "./pages/SiteSettings";
 import PaymentPage from "./pages/PaymentPage";
+import AdminPayments from "./pages/admin/AdminPayments";
 import Learn from "./pages/Learn";
 import AdminAnalytics from "./pages/AdminAnalytics";
 import AdminUserManagement from "./pages/AdminUserManagement";
@@ -103,6 +104,7 @@ export default function App() {
             <Route path="/profile" element={<StudentProfile />} />
             <Route path="/classes" element={<LiveClassesPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/payment" element={<PaymentPage />} />
           </Route>
 
           {/* Teacher area — same shell as admin (sidebar + top bar); the
@@ -132,6 +134,7 @@ export default function App() {
           >
             <Route path="/admin" element={<AdminOverview />} />
             <Route path="/admin/courses" element={<AdminCourses />} />
+            <Route path="/admin/payments" element={<AdminPayments />} />
             <Route path="/admin/analytics" element={<AdminAnalytics />} />
             <Route path="/admin/site-settings" element={<SiteSettings />} />
             <Route path="/admin/designs" element={<DesignTemplates />} />
@@ -188,15 +191,6 @@ export default function App() {
             }
           />
 
-          {/* Payment */}
-          <Route
-            path="/payment"
-            element={
-              <ProtectedRoute>
-                <PaymentPage />
-              </ProtectedRoute>
-            }
-          />
 
           {/* 3D Simulation */}
           <Route

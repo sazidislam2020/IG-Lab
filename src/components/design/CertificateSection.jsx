@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { useTheme } from "../../contexts/ThemeContext";
 import DesignRenderer from "./DesignRenderer";
@@ -10,13 +11,12 @@ const A = "#FF6B2B";
 
 /**
  * CertificateSection — the student-facing certificate + congratulation poster
- * for a course. Renders the admin-designed certificate, handles pay-to-unlock
- * for paid certificates, download/share, and shows the poster once completed.
+ * for a course. Renders the admin-designed certificate, links a locked paid
+ * certificate to the manual payment page (an admin confirms it), download/share, and shows the poster once completed.
  *
  * Props:
  *   course, profile, certificate, certBlock, certDisabled,
- *   progress { pct, doneTasks, totalTasks, isComplete },
- *   onUnlocked(updatedCert)
+ *   progress { pct, doneTasks, totalTasks, isComplete }
  */
 export default function CertificateSection({
   course,
@@ -25,15 +25,13 @@ export default function CertificateSection({
   certBlock,
   certDisabled,
   progress = {},
-  onUnlocked,
 }) {
   const { colors: t } = useTheme();
   const [certDesign, setCertDesign] = useState(null);
   const [posterDesign, setPosterDesign] = useState(null);
   const [identity, setIdentity] = useState({});
   const [completion, setCompletion] = useState(null);
-  const [paying, setPaying] = useState(false);
-  const [payErr, setPayErr] = useState("");
+  const [pendingPay, setPendingPay] = useState(null);
   const [busy, setBusy] = useState("");
 
   useEffect(() => {
@@ -97,21 +95,20 @@ export default function CertificateSection({
   const certForPoster = certificate && !isLocked ? certDesign : null;
   const posterData = data;
 
-  async function payNow() {
-    setPaying(true);
-    setPayErr("");
-    try {
-      const { error } = await supabase.rpc("unlock_certificate", {
-        p_course_id: course.id,
-      });
-      if (error) throw error;
-      onUnlocked &&
-        onUnlocked({ ...certificate, locked: false, unlocked_at: new Date().toISOString() });
-    } catch (e) {
-      setPayErr(e?.message || "Payment failed. Please try again.");
-    }
-    setPaying(false);
-  }
+  // A payment already sent for this certificate and waiting for an admin.
+  const locked = !!certificate && certificate.locked === true;
+  useEffect(() => {
+    if (!locked || !profile?.id || !course?.id) return;
+    supabase
+      .from("payment_requests")
+      .select("id, created_at")
+      .eq("user_id", profile.id)
+      .eq("kind", "certificate")
+      .eq("course_id", course.id)
+      .eq("status", "pending")
+      .maybeSingle()
+      .then(({ data }) => setPendingPay(data || null));
+  }, [locked, profile?.id, course?.id]);
 
   async function run(kind, which) {
     const key = which + kind;
@@ -197,14 +194,19 @@ export default function CertificateSection({
                 <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", textAlign: "center" }}>
                   Course completed — unlock your certificate
                 </div>
-                <button onClick={payNow} disabled={paying} style={{ ...primary, fontSize: 15, padding: "12px 28px" }}>
-                  {paying ? "Processing…" : certPrice > 0 ? `Pay ৳${certPrice} to unlock` : "Unlock certificate"}
-                </button>
-                {payErr && <div style={{ fontSize: 12, color: "#FCA5A5", maxWidth: 320, textAlign: "center" }}>{payErr}</div>}
+                {pendingPay ? (
+                  <div style={{ fontSize: 13, color: "#fff", maxWidth: 340, textAlign: "center", lineHeight: 1.5 }}>
+                    Your payment is waiting for an admin to confirm it. We'll email you when the certificate is unlocked.
+                  </div>
+                ) : (
+                  <Link to={`/payment?certificate=${course.id}`} style={{ ...primary, fontSize: 15, padding: "12px 28px", textDecoration: "none" }}>
+                    {certPrice > 0 ? `Pay ৳${certPrice} to unlock` : "Unlock certificate"}
+                  </Link>
+                )}
               </div>
             </div>
             <p style={{ fontSize: 12, color: t.txtDim, textAlign: "center", marginTop: 12 }}>
-              One-time demo payment to unlock download & sharing for this certificate.
+              A one-time payment unlocks download and sharing for this certificate.
             </p>
           </>
         ) : certBlock ? (

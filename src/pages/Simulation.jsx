@@ -128,6 +128,20 @@ goHome();`,
 // Table surface Y — objects rest ON TOP of this
 const TABLE_Y = 0.06;
 
+// Phones: the 3D view on top, the controls below it, the page scrolls.
+// (The layout above uses inline styles, hence !important.)
+const SIM_MOBILE_CSS = `
+@media (max-width: 760px) {
+  .sim-page { height: auto !important; min-height: 100vh; overflow: visible !important; padding-bottom: 72px; }
+  .sim-header { flex-wrap: wrap; gap: 8px; padding: 10px 14px !important; }
+  .sim-header > div { flex-wrap: wrap; gap: 8px !important; }
+  .sim-split { flex-direction: column !important; overflow: visible !important; }
+  .sim-viewport-wrap { flex: none !important; height: 55vh; min-height: 300px; border-right: none !important; }
+  .sim-panel { width: 100% !important; }
+  .sim-collapse { display: none; }
+}
+`;
+
 export default function Simulation() {
   const { colors: t } = useTheme();
   const S = makeStyles(t);
@@ -304,9 +318,14 @@ export default function Simulation() {
     }
     initPhysics();
 
-    // ── Mouse interaction ──
+    // ── Pointer interaction (mouse, touch and pen) ──
+    // One finger or the left button: drag an object, or orbit on empty
+    // space. Two fingers: pinch to zoom. Wheel: zoom.
     let isCameraOrbit = false, prevX = 0, prevY = 0, rotY = 0.8, rotX = 0.4;
     let camDist = 5; // camera distance (for zoom)
+    const pointers = new Map(); // pointerId -> { x, y }
+    let pinchDist = 0;
+    canvas.style.touchAction = "none"; // the page mustn't scroll or zoom while you steer
 
     const lookAt = new THREE.Vector3(0, 0.8, 0);
 
@@ -356,7 +375,31 @@ export default function Simulation() {
       return closest;
     }
 
-    canvas.addEventListener("mousedown", (e) => {
+    const endDrag = () => {
+      isCameraOrbit = false;
+      isMouseDragging = false;
+      draggedObjectRef = null;
+      dragStartPos = null;
+    };
+    const twoFingerDistance = () => {
+      const [a, b] = [...pointers.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+
+    canvas.addEventListener("pointerdown", (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* capture isn't essential */
+      }
+      if (pointers.size === 2) {
+        // Second finger down: switch from orbit/drag to pinch zoom.
+        endDrag();
+        pinchDist = twoFingerDistance();
+        return;
+      }
+      if (pointers.size > 2) return;
       if (e.button === 2) {
         // Right-click = camera orbit
         isCameraOrbit = true;
@@ -390,8 +433,19 @@ export default function Simulation() {
     }
     updateCamera();
 
-    canvas.addEventListener("mousemove", (e) => {
-      // Camera orbit (right-click)
+    canvas.addEventListener("pointermove", (e) => {
+      if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const d = twoFingerDistance();
+        if (pinchDist > 0) {
+          camDist = Math.max(2, Math.min(12, camDist * (pinchDist / d)));
+          updateCamera();
+        }
+        pinchDist = d;
+        return;
+      }
+
+      // Camera orbit
       if (isCameraOrbit) {
         rotY += (e.clientX - prevX) * 0.005;
         rotX = Math.max(-0.5, Math.min(1.2, rotX + (e.clientY - prevY) * 0.005));
@@ -412,27 +466,24 @@ export default function Simulation() {
         return;
       }
 
-      // Hover cursor change (only when not dragging)
-      if (!isMouseDragging) {
+      // Hover cursor change (mouse only; touch has no hover)
+      if (!isMouseDragging && e.pointerType === "mouse") {
         const hoverObj = getClickedObject(e);
         if (hoverObj) canvas.style.cursor = "grab";
         else canvas.style.cursor = "default";
       }
     });
 
-    canvas.addEventListener("mouseup", () => {
-      isCameraOrbit = false;
-      isMouseDragging = false;
-      draggedObjectRef = null;
-      dragStartPos = null;
+    const pointerUp = (e) => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchDist = 0;
+      endDrag();
       canvas.style.cursor = "default";
-    });
-
-    canvas.addEventListener("mouseleave", () => {
-      isCameraOrbit = false;
-      isMouseDragging = false;
-      draggedObjectRef = null;
-      dragStartPos = null;
+    };
+    canvas.addEventListener("pointerup", pointerUp);
+    canvas.addEventListener("pointercancel", pointerUp);
+    canvas.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "mouse") endDrag();
     });
 
     // Mouse wheel zoom
@@ -773,8 +824,9 @@ export default function Simulation() {
   }
 
   return (
-    <div style={S.page}>
-      <div style={S.header}>
+    <div className="sim-page" style={S.page}>
+      <style>{SIM_MOBILE_CSS}</style>
+      <div className="sim-header" style={S.header}>
         <div style={S.headerLeft}>
           <Link to="/dashboard" style={S.backLink}>← Dashboard</Link>
           <span style={S.title}><Icon name="settings" size={16} /> 6-DOF Robot Arm + Physics</span>
@@ -790,20 +842,21 @@ export default function Simulation() {
         </div>
       </div>
 
-      <div style={S.split}>
-        <div style={S.viewportWrap}>
+      <div className="sim-split" style={S.split}>
+        <div className="sim-viewport-wrap" style={S.viewportWrap}>
           <div style={S.viewport}>
             <canvas ref={canvasRef} style={{ width: "100%", height: "100%" }} />
           </div>
           <div style={S.viewportOverlay}>
             <span style={S.overlayBadge}>🖱️ Drag empty: orbit camera</span>
             <span style={S.overlayBadge}>📦 Drag objects: push</span>
-            <span style={S.overlayBadge}>🔍 Scroll: zoom</span>
+            <span style={S.overlayBadge}>🔍 Scroll or pinch: zoom</span>
             {grabbedObject && <span style={{ ...S.overlayBadge, background: "rgba(62,207,142,0.3)", color: "#3ECF8E" }}>✋ {grabbedObject}</span>}
           </div>
-        </div>          <div style={{ ...S.rightPanel, width: panelCollapsed ? 40 : undefined, flexShrink: 0, transition: "width 0.3s ease" }}>
+        </div>
+        <div className="sim-panel" style={{ ...S.rightPanel, width: panelCollapsed ? 40 : undefined, flexShrink: 0, transition: "width 0.3s ease" }}>
           <div style={{ ...S.tabs, justifyContent: panelCollapsed ? "center" : "flex-start" }}>
-            <button onClick={() => setPanelCollapsed(!panelCollapsed)} style={{ ...S.tab, fontSize: 16, minWidth: 40, padding: "8px 10px" }} title={panelCollapsed ? "Expand panel" : "Collapse panel"}>
+            <button className="sim-collapse" onClick={() => setPanelCollapsed(!panelCollapsed)} style={{ ...S.tab, fontSize: 16, minWidth: 40, padding: "8px 10px" }} title={panelCollapsed ? "Expand panel" : "Collapse panel"}>
               {panelCollapsed ? "◀" : "▶"}
             </button>
             {!panelCollapsed && (

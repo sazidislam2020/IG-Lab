@@ -1,351 +1,520 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { useSubscription } from "../hooks/useSubscription";
 import { supabase } from "../lib/supabase";
+import { PageHeader, Button, Badge, Skeleton, Field, useToast } from "../components/admin/ui";
+import { fullDate, timeAgo } from "../components/admin/format";
+import Icon from "../components/Icon";
+import "./TeacherPages.css";
+import "./StudentPages.css";
+
+// No payment gateway yet: the student sends money by mobile payment, then
+// tells us the transaction ID. An admin checks it and confirms; emails go
+// out at each step (see migration 0026 and the send-emails function).
+
+const MAX_PROOF = 5 * 1024 * 1024;
+const PROOF_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf"];
+const STEPS = ["Choose", "Send money", "Confirm", "Done"];
+const STATUS = {
+  pending: { tone: "warn", label: "Waiting for confirmation" },
+  approved: { tone: "success", label: "Confirmed" },
+  rejected: { tone: "danger", label: "Not confirmed" },
+};
+
+const taka = (n) => `৳${Number(n).toLocaleString()}`;
+
+function parseFeatures(f) {
+  if (Array.isArray(f)) return f;
+  try {
+    const v = JSON.parse(f || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function PaymentPage() {
   const { user, profile } = useAuth();
-  const { isDark, colors: t } = useTheme();
-  const navigate = useNavigate();
-  const { subscription, isFree, isPaid, refresh } = useSubscription(user?.id);
+  const approved = profile?.status === "approved";
+  const [params, setParams] = useSearchParams();
+  const certCourseId = params.get("certificate");
+  const { subscription, isPaid, loading: subLoading, refresh } = useSubscription(user?.id);
 
-  const [plans, setPlans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedPlan, setSelectedPlan] = useState(null);
-  const [step, setStep] = useState("select"); // select → confirm → processing → done
-  const [paymentMethod, setPaymentMethod] = useState("demo");
-  const [phoneNumber, setPhoneNumber] = useState("");
-  const [processing, setProcessing] = useState(false);
-  const [error, setError] = useState("");
+  const [plans, setPlans] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [history, setHistory] = useState(null);
+  const [certInfo, setCertInfo] = useState(null); // { course, certificate } or { error }
+  const [item, setItem] = useState(null); // what is being paid for
+  const [step, setStep] = useState(0);
+  const [toast, showToast] = useToast();
+
+  async function loadHistory() {
+    const { data } = await supabase
+      .from("payment_requests")
+      .select("id, kind, plan_name, course_id, amount, method, payer_number, transaction_id, status, admin_note, created_at, reviewed_at, courses(title)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    setHistory(data || []);
+  }
 
   useEffect(() => {
-    loadPlans();
-  }, []);
-
-  async function loadPlans() {
-    setLoading(true);
-    const { data } = await supabase
+    if (!user?.id) return;
+    supabase
       .from("site_pricing_plans")
       .select("*")
       .eq("is_active", true)
-      .order("sort_order");
-    setPlans(data || []);
-    setLoading(false);
-  }
+      .order("sort_order")
+      .then(({ data }) => setPlans(data || []));
+    supabase
+      .from("site_settings")
+      .select("setting_key, setting_value")
+      .eq("category", "payments")
+      .then(({ data }) => setSettings(Object.fromEntries((data || []).map((r) => [r.setting_key, r.setting_value || ""]))));
+    loadHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
-  function handleSelectPlan(plan) {
-    if (plan.name === "Explorer") return; // free plan, no payment needed
-    setSelectedPlan(plan);
-    setStep("confirm");
-    setError("");
-  }
-
-  async function handlePayment() {
-    if (!selectedPlan || !user) return;
-
-    // Validate phone for bkash/nagad
-    if ((paymentMethod === "bkash" || paymentMethod === "nagad") && !phoneNumber.trim()) {
-      setError("Please enter your mobile number");
+  // Paying for a certificate: /payment?certificate=<courseId>
+  useEffect(() => {
+    if (!certCourseId || !user?.id) {
+      setCertInfo(null);
       return;
     }
-
-    setProcessing(true);
-    setError("");
-
-    // Simulate processing delay (demo payment)
-    await new Promise((r) => setTimeout(r, 2000));
-
-    // Server-side checkout (SECURITY DEFINER RPC): validates the plan
-    // against site_pricing_plans, prices it server-side, cancels old
-    // plans, and records the payment + subscription atomically.
-    // Direct client writes to payments/user_subscriptions are blocked by RLS.
-    const { error: payErr } = await supabase.rpc("activate_demo_subscription", {
-      p_plan_name: selectedPlan.name,
-      p_payment_method: paymentMethod,
+    let cancelled = false;
+    Promise.all([
+      supabase.from("courses").select("id, title, certificate_price").eq("id", certCourseId).maybeSingle(),
+      supabase.from("certificates").select("id, locked").eq("course_id", certCourseId).eq("user_id", user.id).maybeSingle(),
+    ]).then(([c, cert]) => {
+      if (cancelled) return;
+      const course = c.data;
+      if (!course) return setCertInfo({ error: "That course doesn't exist." });
+      if (!cert.data) return setCertInfo({ error: `Finish "${course.title}" first to earn its certificate.` });
+      if (!cert.data.locked) return setCertInfo({ error: `Your certificate for "${course.title}" is already unlocked.`, course });
+      setCertInfo({ course, certificate: cert.data });
+      setItem({
+        kind: "certificate",
+        course_id: course.id,
+        label: `Certificate for ${course.title}`,
+        amountText: taka(course.certificate_price),
+      });
+      setStep(1);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [certCourseId, user?.id]);
 
-    if (payErr) {
-      setError(payErr.message || "Payment failed. Please try again.");
-      setProcessing(false);
-      return;
-    }
+  const pendingPlan = history?.find((r) => r.kind === "plan" && r.status === "pending");
+  const pendingThisCert = certCourseId && history?.find((r) => r.kind === "certificate" && r.course_id === certCourseId && r.status === "pending");
+  const ready = settings && settings.manual_payment_number?.trim();
 
-    setStep("done");
-    setProcessing(false);
-    refresh();
+  function choosePlan(plan) {
+    setItem({ kind: "plan", plan_name: plan.name, label: `${plan.name} plan`, amountText: plan.price, period: plan.period });
+    setStep(1);
+    window.scrollTo({ top: 0 });
   }
 
-  const accentColor = "#FF6B2B";
+  function startOver() {
+    setItem(null);
+    setStep(0);
+    if (certCourseId) setParams({});
+  }
+
+  const loading = !plans || !settings || !history || subLoading || (certCourseId && !certInfo);
 
   return (
-    <div style={{ minHeight: "100vh", background: t.bg, color: t.txt, fontFamily: "'Inter', system-ui, sans-serif", transition: "background 0.3s, color 0.3s" }}>
-      {/* Nav */}
-      <nav style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 32px", borderBottom: `1px solid ${t.border}`, background: isDark ? "rgba(9,9,11,0.92)" : "rgba(250,250,250,0.92)", backdropFilter: "blur(6px)", position: "sticky", top: 0, zIndex: 100 }}>
-        <Link to="/dashboard" style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none" }}>
-          <span style={{ width: 9, height: 9, background: accentColor, borderRadius: 2, transform: "rotate(45deg)", boxShadow: `0 0 10px ${accentColor}` }} />
-          <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 15, color: t.txt }}>IGNITE LAB</span>
-        </Link>
-        <Link to="/dashboard" style={{ background: "transparent", border: `1px solid ${t.border}`, color: t.txt, padding: "6px 14px", borderRadius: 6, fontSize: 13, textDecoration: "none", cursor: "pointer" }}>← Back to Dashboard</Link>
-      </nav>
+    <>
+      <PageHeader
+        title={certCourseId ? "Unlock your certificate" : "Plans and payments"}
+        description="Pay by mobile money. An admin confirms your payment, usually within a day, and we email you at each step."
+      />
 
-      <main style={{ maxWidth: 900, margin: "0 auto", padding: "40px 32px" }}>
-        {/* Current subscription status */}
-        {subscription && (
-          <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, padding: "16px 20px", marginBottom: 28, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
-              <span style={{ fontSize: 13, color: t.txtDim }}>Current Plan:</span>
-              <span style={{ fontSize: 15, fontWeight: 700, color: isPaid ? "#4ADE80" : t.txtSec, marginLeft: 8 }}>{subscription.plan_name}</span>
-              {subscription.expires_at && (
-                <span style={{ fontSize: 12, color: t.txtDim, marginLeft: 12 }}>
-                  Expires: {new Date(subscription.expires_at).toLocaleDateString()}
-                </span>
-              )}
-            </div>
-            {isPaid && (
-              <span style={{ fontSize: 12, fontWeight: 600, color: "#4ADE80", background: "rgba(74,222,128,0.12)", padding: "4px 12px", borderRadius: 100 }}>✅ Active</span>
-            )}
+      {!approved && profile && (
+        <div className="adm-notice adm-notice-warn" style={{ marginBottom: 16 }}>
+          Your account is waiting for approval. You can pay once an admin approves it; we'll email you.
+        </div>
+      )}
+
+      {loading ? (
+        <>
+          <Skeleton height={48} style={{ marginBottom: 16 }} />
+          <div className="st-pay-plans">
+            {[0, 1, 2].map((i) => <Skeleton key={i} height={220} />)}
           </div>
-        )}
+        </>
+      ) : (
+        <>
+          {step > 0 && step < 3 && <Stepper step={step} />}
 
-        {/* Step: Select Plan */}
-        {step === "select" && (
-          <>
-            <div style={{ textAlign: "center", marginBottom: 36 }}>
-              <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "clamp(24px, 4vw, 34px)", fontWeight: 700, marginBottom: 8 }}>
-                {isPaid ? "Upgrade Your Plan" : "Unlock Full Access"}
-              </h1>
-              <p style={{ color: t.txtSec, fontSize: 16, maxWidth: 500, margin: "0 auto" }}>
-                Level 0 of every course is free. Upgrade to access all levels, unlimited sandbox, and certificates.
-              </p>
-            </div>
+          {step === 0 && (
+            <>
+              <div className={`st-plan${isPaid ? " st-plan-paid" : ""}`}>
+                <span>
+                  {isPaid ? (
+                    <>
+                      You're on <strong>{subscription.plan_name}</strong>
+                      {subscription.expires_at ? `, active until ${new Date(subscription.expires_at).toLocaleDateString()}` : ""}.
+                    </>
+                  ) : (
+                    <>You're on the free <strong>Explorer</strong> plan. Paid plans open every module.</>
+                  )}
+                </span>
+              </div>
 
-            {loading ? (
-              <div style={{ textAlign: "center", padding: 60, color: t.txtDim }}>Loading plans...</div>
-            ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
-                {plans.map((plan) => {
-                  const isCurrent = subscription?.plan_name === plan.name;
-                  const isFreePlan = plan.name === "Explorer";
+              {certInfo?.error && (
+                <div className="adm-notice" style={{ marginBottom: 16 }}>
+                  {certInfo.error} <Link className="adm-link" to="/payment" onClick={startOver}>See plans</Link>
+                </div>
+              )}
 
+              {pendingPlan && (
+                <div className="adm-notice adm-notice-warn" style={{ marginBottom: 16 }}>
+                  Your payment for <strong>{pendingPlan.plan_name}</strong> ({taka(pendingPlan.amount)}) is waiting for an admin to confirm it. You can't start another plan payment until then.
+                </div>
+              )}
+
+              {!ready && (
+                <div className="adm-notice adm-notice-warn" style={{ marginBottom: 16 }}>
+                  Payments aren't set up yet. Please check back soon.
+                </div>
+              )}
+
+              <div className="st-pay-plans">
+                {plans.map((p) => {
+                  const current = isPaid ? subscription?.plan_name === p.name : p.name === "Explorer";
+                  const free = p.name === "Explorer" || !/\d/.test(p.price || "");
                   return (
-                    <div
-                      key={plan.id}
-                      onClick={() => !isCurrent && handleSelectPlan(plan)}
-                      style={{
-                        background: t.card,
-                        border: `2px solid ${plan.is_popular ? accentColor + "60" : t.border}`,
-                        borderRadius: 14,
-                        padding: "28px 24px",
-                        cursor: isCurrent ? "default" : "pointer",
-                        transition: "all 0.2s",
-                        position: "relative",
-                        opacity: isCurrent ? 0.7 : 1,
-                      }}
-                      onMouseEnter={(e) => { if (!isCurrent) { e.currentTarget.style.borderColor = plan.accent_color || accentColor; e.currentTarget.style.transform = "translateY(-2px)"; }}}
-                      onMouseLeave={(e) => { if (!isCurrent) { e.currentTarget.style.borderColor = plan.is_popular ? accentColor + "60" : t.border; e.currentTarget.style.transform = "none"; }}}
-                    >
-                      {plan.is_popular && (
-                        <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: accentColor, color: "#fff", fontSize: 11, fontWeight: 700, padding: "3px 14px", borderRadius: 100, letterSpacing: 0.5, textTransform: "uppercase" }}>
-                          Most Popular
-                        </div>
-                      )}
-                      {isCurrent && (
-                        <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: "#4ADE80", color: "#000", fontSize: 11, fontWeight: 700, padding: "3px 14px", borderRadius: 100 }}>
-                          Current Plan
-                        </div>
-                      )}
-
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: (plan.accent_color || "#666") + "18", color: plan.accent_color || "#666", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, marginBottom: 16 }}>
-                        {isFreePlan ? "🆓" : plan.name === "Builder" ? "🔨" : plan.name === "Engineer" ? "⚙️" : "🏢"}
+                    <article key={p.id} className={`st-pay-plan${p.is_popular ? " st-pay-plan-popular" : ""}`}>
+                      <div className="st-pay-plan-head">
+                        <h2 className="st-pay-plan-name">{p.name}</h2>
+                        {p.is_popular && <Badge tone="info">Most chosen</Badge>}
                       </div>
-
-                      <h3 style={{ fontSize: 18, fontWeight: 700, color: t.txt, marginBottom: 4 }}>{plan.name}</h3>
-
-                      <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 4 }}>
-                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 32, fontWeight: 800, color: plan.accent_color || t.txt }}>{plan.price}</span>
-                        {plan.period && <span style={{ fontSize: 13, color: t.txtDim }}>{plan.period}</span>}
+                      <div className="st-pay-plan-price">
+                        <span>{p.price}</span>
+                        {p.period && <span className="st-pay-plan-period">{p.period}</span>}
                       </div>
-
-                      {plan.discount_price && (
-                        <div style={{ fontSize: 14, color: t.txtDim, textDecoration: "line-through", marginBottom: 8 }}>{plan.discount_price}</div>
-                      )}
-
-                      <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 14, marginTop: 12 }}>
-                        {(plan.features || []).map((f, i) => (
-                          <div key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
-                            <span style={{ color: plan.accent_color || "#4ADE80", fontSize: 14, marginTop: 1 }}>✓</span>
-                            <span style={{ fontSize: 13, color: t.txtSec, lineHeight: 1.4 }}>{f}</span>
-                          </div>
+                      <ul className="st-pay-plan-features">
+                        {parseFeatures(p.features).map((f, i) => (
+                          <li key={i}><Icon name="check" size={14} /> {f}</li>
                         ))}
+                      </ul>
+                      <div className="st-pay-plan-foot">
+                        {current ? (
+                          <Badge tone="success">Your plan</Badge>
+                        ) : free ? (
+                          <span className="adm-cell-muted">{p.name === "Explorer" ? "Free for everyone" : "Contact us"}</span>
+                        ) : (
+                          <Button
+                            variant={p.is_popular ? "primary" : "secondary"}
+                            onClick={() => choosePlan(p)}
+                            disabled={!approved || !ready || !!pendingPlan}
+                          >
+                            Pay {p.price}
+                          </Button>
+                        )}
                       </div>
-
-                      {!isFreePlan && !isCurrent && (
-                        <button style={{ width: "100%", marginTop: 16, background: plan.accent_color || accentColor, color: "#fff", border: "none", borderRadius: 8, padding: "12px 0", fontSize: 14, fontWeight: 700, cursor: "pointer", transition: "opacity 0.2s" }}
-                          onMouseEnter={(e) => e.currentTarget.style.opacity = "0.9"}
-                          onMouseLeave={(e) => e.currentTarget.style.opacity = "1"}
-                        >
-                          Choose {plan.name}
-                        </button>
-                      )}
-                      {isFreePlan && (
-                        <div style={{ width: "100%", marginTop: 16, background: t.border, color: t.txtDim, borderRadius: 8, padding: "12px 0", fontSize: 14, fontWeight: 600, textAlign: "center" }}>
-                          {isCurrent ? "Your current plan" : "Included free"}
-                        </div>
-                      )}
-                    </div>
+                    </article>
                   );
                 })}
               </div>
-            )}
-          </>
-        )}
+            </>
+          )}
 
-        {/* Step: Confirm Payment */}
-        {step === "confirm" && selectedPlan && (
-          <div style={{ maxWidth: 500, margin: "0 auto" }}>
-            <button onClick={() => { setStep("select"); setError(""); }} style={{ background: "transparent", border: "none", color: t.txtDim, fontSize: 14, cursor: "pointer", marginBottom: 24, padding: 0 }}>
-              ← Back to plans
-            </button>
-
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 24, fontWeight: 700, marginBottom: 8 }}>Confirm Payment</h2>
-            <p style={{ color: t.txtSec, fontSize: 14, marginBottom: 28 }}>
-              You're upgrading to <strong style={{ color: selectedPlan.accent_color }}>{selectedPlan.name}</strong> — {selectedPlan.price} {selectedPlan.period}
-            </p>
-
-            {/* Order Summary */}
-            <div style={{ background: t.card, border: `1px solid ${t.border}`, borderRadius: 12, padding: "20px 22px", marginBottom: 24 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                <span style={{ fontSize: 14, color: t.txtSec }}>Plan</span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: t.txt }}>{selectedPlan.name}</span>
+          {step === 1 && item && (
+            pendingThisCert ? (
+              <div className="adm-notice adm-notice-warn">
+                Your payment for this certificate is already waiting for an admin to confirm it. We'll email you when it's done.
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-                <span style={{ fontSize: 14, color: t.txtSec }}>Duration</span>
-                <span style={{ fontSize: 14, color: t.txt }}>{selectedPlan.period}</span>
-              </div>
-              <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12, display: "flex", justifyContent: "space-between" }}>
-                <span style={{ fontSize: 16, fontWeight: 700, color: t.txt }}>Total</span>
-                <span style={{ fontSize: 20, fontWeight: 800, color: selectedPlan.accent_color }}>{selectedPlan.price}</span>
-              </div>
-            </div>
+            ) : !ready ? (
+              <div className="adm-notice adm-notice-warn">Payments aren't set up yet. Please check back soon.</div>
+            ) : (
+              <SendMoney item={item} settings={settings} onBack={startOver} onNext={() => setStep(2)} copied={(what) => showToast(`${what} copied`)} />
+            )
+          )}
 
-            {/* Payment Method */}
-            <div style={{ marginBottom: 20 }}>
-              <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: t.txtSec, marginBottom: 8 }}>Payment Method</label>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                {[
-                  { id: "demo", label: "🧪 Demo", desc: "Free test" },
-                  { id: "bkash", label: "📱 bKash", desc: "Mobile money" },
-                  { id: "nagad", label: "📱 Nagad", desc: "Mobile money" },
-                ].map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => setPaymentMethod(m.id)}
-                    style={{
-                      background: paymentMethod === m.id ? `${accentColor}14` : t.card,
-                      border: `2px solid ${paymentMethod === m.id ? accentColor : t.border}`,
-                      borderRadius: 10,
-                      padding: "14px 12px",
-                      cursor: "pointer",
-                      textAlign: "center",
-                      transition: "all 0.15s",
-                    }}
-                  >
-                    <div style={{ fontSize: 20, marginBottom: 4 }}>{m.label.split(" ")[0]}</div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: paymentMethod === m.id ? accentColor : t.txt }}>{m.label.split(" ")[1]}</div>
-                    <div style={{ fontSize: 11, color: t.txtDim }}>{m.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Phone number for bkash/nagad */}
-            {(paymentMethod === "bkash" || paymentMethod === "nagad") && (
-              <div style={{ marginBottom: 20 }}>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: t.txtSec, marginBottom: 6 }}>Mobile Number</label>
-                <input
-                  type="tel"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="01XXXXXXXXX"
-                  style={{ width: "100%", background: t.bg === "#FAFAFA" ? "#F4F4F5" : "#0F1420", border: `1px solid ${t.border}`, borderRadius: 8, padding: "12px 14px", fontSize: 15, color: t.txt, outline: "none", boxSizing: "border-box" }}
-                />
-              </div>
-            )}
-
-            {error && (
-              <div style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#FCA5A5", padding: "10px 14px", borderRadius: 8, fontSize: 14, marginBottom: 16 }}>
-                {error}
-              </div>
-            )}
-
-            <button
-              onClick={handlePayment}
-              disabled={processing}
-              style={{
-                width: "100%",
-                background: processing ? t.txtDim : accentColor,
-                color: "#fff",
-                border: "none",
-                borderRadius: 10,
-                padding: "14px 0",
-                fontSize: 16,
-                fontWeight: 700,
-                cursor: processing ? "not-allowed" : "pointer",
-                transition: "opacity 0.2s",
+          {step === 2 && item && (
+            <ConfirmForm
+              item={item}
+              userId={user.id}
+              method={settings.manual_payment_method || "mobile payment"}
+              onBack={() => setStep(1)}
+              onDone={() => {
+                setStep(3);
+                loadHistory();
+                refresh();
+                window.scrollTo({ top: 0 });
               }}
-            >
-              {processing ? "Processing..." : paymentMethod === "demo" ? "🧪 Complete Demo Payment" : `Pay ${selectedPlan.price}`}
-            </button>
+            />
+          )}
 
-            {paymentMethod === "demo" && (
-              <p style={{ fontSize: 12, color: t.txtDim, textAlign: "center", marginTop: 12 }}>
-                This is a demo — no real payment will be charged.
-              </p>
+          {step === 3 && item && (
+            <section className="st-next st-pay-done">
+              <div className="st-next-text">
+                <div className="st-next-kicker"><Icon name="clock" size={14} /> Waiting for confirmation</div>
+                <div className="st-next-title">We got your payment details</div>
+                <div className="st-next-sub">
+                  An admin will match your transaction ID against our {settings.manual_payment_method || "payment"} account, usually within a day.
+                  We've emailed you a copy, and we'll email again when {item.kind === "certificate" ? "your certificate is unlocked" : "your plan is active"}.
+                </div>
+              </div>
+              <Button variant="primary" to={item.kind === "certificate" && item.course_id ? `/courses/${item.course_id}` : "/dashboard"}>
+                {item.kind === "certificate" ? "Back to the course" : "Back to home"}
+              </Button>
+            </section>
+          )}
+
+          <History rows={history} />
+        </>
+      )}
+      {toast}
+    </>
+  );
+}
+
+function Stepper({ step }) {
+  return (
+    <ol className="st-pay-steps" aria-label="Payment steps">
+      {STEPS.map((s, i) => (
+        <li key={s} className={i < step ? "st-pay-step-done" : i === step ? "st-pay-step-on" : ""} aria-current={i === step ? "step" : undefined}>
+          <span className="st-pay-step-num">{i < step ? <Icon name="check" size={12} /> : i + 1}</span>
+          {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function CopyValue({ label, value, onCopied }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      onCopied(label);
+    } catch {
+      /* clipboard blocked; the value is still selectable */
+    }
+  }
+  return (
+    <div className="st-pay-copy">
+      <span className="st-pay-copy-label">{label}</span>
+      <span className="st-pay-copy-value">{value}</span>
+      <button type="button" className="adm-btn adm-btn-ghost adm-btn-icon" onClick={copy} aria-label={`Copy ${label.toLowerCase()}`} title="Copy">
+        <Icon name="copy" size={15} />
+      </button>
+    </div>
+  );
+}
+
+function SendMoney({ item, settings, onBack, onNext, copied }) {
+  const steps = (settings.manual_payment_instructions || "").split("\n").map((s) => s.trim()).filter(Boolean);
+  const amountDigits = (item.amountText || "").replace(/[^0-9.]/g, "");
+  const method = settings.manual_payment_method || "Mobile payment";
+  return (
+    <section className="st-pay-card">
+      <div className="st-pay-send">
+        <div className="st-pay-send-main">
+          <div className="st-pay-for">Paying for <strong>{item.label}</strong></div>
+          <div className="st-pay-amount">{item.amountText}{item.period && <span className="st-pay-plan-period"> {item.period}</span>}</div>
+
+          <div className="st-pay-to">
+            <CopyValue label={`${method} number`} value={settings.manual_payment_number} onCopied={copied} />
+            {amountDigits && <CopyValue label="Amount" value={amountDigits} onCopied={copied} />}
+            {settings.manual_payment_account_type && (
+              <div className="st-pay-copy">
+                <span className="st-pay-copy-label">Account type</span>
+                <span className="st-pay-copy-value">{settings.manual_payment_account_type}</span>
+              </div>
             )}
           </div>
-        )}
 
-        {/* Step: Processing */}
-        {step === "processing" && (
-          <div style={{ textAlign: "center", padding: "80px 0" }}>
-            <div style={{ fontSize: 48, marginBottom: 16, animation: "spin 1s linear infinite" }}>⚙️</div>
-            <h2 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Processing Payment...</h2>
-            <p style={{ color: t.txtSec }}>Please don't close this page.</p>
-          </div>
-        )}
+          {steps.length > 0 && (
+            <>
+              <h3 className="st-pay-h">How to pay</h3>
+              <ol className="st-pay-howto">
+                {steps.map((s, i) => <li key={i}>{s}</li>)}
+              </ol>
+            </>
+          )}
+        </div>
 
-        {/* Step: Done */}
-        {step === "done" && (
-          <div style={{ textAlign: "center", padding: "80px 0" }}>
-            <div style={{ fontSize: 64, marginBottom: 16 }}>🎉</div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, marginBottom: 8 }}>
-              Payment Successful!
-            </h2>
-            <p style={{ color: t.txtSec, fontSize: 16, marginBottom: 8 }}>
-              You've been upgraded to <strong style={{ color: selectedPlan?.accent_color || accentColor }}>{selectedPlan?.name}</strong>
-            </p>
-            <p style={{ color: t.txtDim, fontSize: 14, marginBottom: 32 }}>
-              All course content is now unlocked. Start learning!
-            </p>
-            <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-              <button
-                onClick={() => navigate("/courses")}
-                style={{ background: accentColor, color: "#fff", border: "none", borderRadius: 10, padding: "12px 28px", fontSize: 15, fontWeight: 700, cursor: "pointer" }}
-              >
-                Browse Courses →
-              </button>
-              <button
-                onClick={() => navigate("/dashboard")}
-                style={{ background: "transparent", border: `1px solid ${t.border}`, color: t.txt, borderRadius: 10, padding: "12px 28px", fontSize: 15, fontWeight: 600, cursor: "pointer" }}
-              >
-                Dashboard
-              </button>
-            </div>
-          </div>
+        {settings.manual_payment_qr ? (
+          <figure className="st-pay-qr">
+            <img src={settings.manual_payment_qr} alt={`${method} QR code for ${settings.manual_payment_number}`} />
+            <figcaption>Scan with your {method} app</figcaption>
+          </figure>
+        ) : null}
+      </div>
+
+      <div className="st-pay-actions">
+        <Button variant="ghost" onClick={onBack}>Back</Button>
+        <Button variant="primary" onClick={onNext}>I've sent the money</Button>
+      </div>
+    </section>
+  );
+}
+
+function ConfirmForm({ item, userId, method, onBack, onDone }) {
+  const [payer, setPayer] = useState("");
+  const [trx, setTrx] = useState("");
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const payerOk = /^\+?[0-9]{8,15}$/.test(payer.replace(/[\s-]/g, ""));
+  const trxOk = /^[A-Za-z0-9]{6,40}$/.test(trx.trim());
+
+  function pickFile(e) {
+    const f = e.target.files?.[0] || null;
+    setError("");
+    if (f && !PROOF_TYPES.includes(f.type)) {
+      setError("The proof must be a PNG, JPG, WebP image or a PDF.");
+      e.target.value = "";
+      return setFile(null);
+    }
+    if (f && f.size > MAX_PROOF) {
+      setError("The proof must be 5 MB or smaller.");
+      e.target.value = "";
+      return setFile(null);
+    }
+    setFile(f);
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!payerOk || !trxOk || busy) return;
+    setBusy(true);
+    setError("");
+    let proofPath = null;
+    if (file) {
+      const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1].replace("jpeg", "jpg");
+      proofPath = `${userId}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from("payment-proofs").upload(proofPath, file, { contentType: file.type });
+      if (upErr) {
+        setBusy(false);
+        setError(`The proof couldn't be uploaded: ${upErr.message}. You can submit without it.`);
+        return;
+      }
+    }
+    const { error: rpcErr } = await supabase.rpc("submit_payment_request", {
+      p_kind: item.kind,
+      p_plan_name: item.plan_name || null,
+      p_course_id: item.course_id || null,
+      p_payer_number: payer,
+      p_transaction_id: trx.trim(),
+      p_proof_path: proofPath,
+    });
+    setBusy(false);
+    if (rpcErr) {
+      setError(rpcErr.message);
+      return;
+    }
+    onDone();
+  }
+
+  return (
+    <form className="st-pay-card" onSubmit={submit} noValidate>
+      <div className="st-pay-for">Paying for <strong>{item.label}</strong>, {item.amountText}</div>
+      <p className="st-pay-lede">Tell us which payment is yours. An admin matches these details against the {method} account.</p>
+
+      <div className="st-pay-fields">
+        <Field label={`Number you paid from`} help={payer && !payerOk ? "Digits only, like 01712345678." : "The mobile number your payment was sent from."}>
+          {(id) => (
+            <input
+              id={id}
+              className="adm-input"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={payer}
+              onChange={(e) => setPayer(e.target.value)}
+              placeholder="01712345678"
+              aria-invalid={payer !== "" && !payerOk}
+              required
+            />
+          )}
+        </Field>
+        <Field label="Transaction ID" help={trx && !trxOk ? "Letters and digits only, from your payment message." : `It's in the ${method} confirmation message, for example 9C7A2B1XQZ.`}>
+          {(id) => (
+            <input
+              id={id}
+              className="adm-input st-pay-mono"
+              value={trx}
+              onChange={(e) => setTrx(e.target.value.replace(/\s/g, ""))}
+              placeholder="9C7A2B1XQZ"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-invalid={trx !== "" && !trxOk}
+              maxLength={40}
+              required
+            />
+          )}
+        </Field>
+      </div>
+
+      <Field label="Screenshot or PDF of the payment (optional)" help="Helps the admin find your payment faster. PNG, JPG, WebP or PDF, up to 5 MB.">
+        {(id) => (
+          <label className={`st-pay-file${file ? " st-pay-file-on" : ""}`} htmlFor={id}>
+            <Icon name="upload" size={16} />
+            <span>{file ? file.name : "Choose a file"}</span>
+            <input id={id} type="file" accept={PROOF_TYPES.join(",")} onChange={pickFile} />
+          </label>
         )}
-      </main>
-    </div>
+      </Field>
+
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 4 }}>{error}</div>}
+
+      <div className="st-pay-actions">
+        <Button variant="ghost" onClick={onBack} disabled={busy}>Back</Button>
+        <button type="submit" className="adm-btn adm-btn-primary" disabled={!payerOk || !trxOk || busy}>
+          {busy ? "Sending…" : "Send for confirmation"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function History({ rows }) {
+  const list = useMemo(() => rows || [], [rows]);
+  if (!list.length) return null;
+  return (
+    <section className="st-pay-history">
+      <h2 className="st-day-label">Your payments</h2>
+      <div className="adm-table-wrap">
+        <table className="adm-table">
+          <thead>
+            <tr>
+              <th>For</th>
+              <th className="adm-cell-right">Amount</th>
+              <th>Transaction ID</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r) => {
+              const s = STATUS[r.status] || STATUS.pending;
+              return (
+                <tr key={r.id}>
+                  <td className="adm-cell-primary" data-label="For">
+                    <span className="adm-person-name">{r.kind === "plan" ? `${r.plan_name} plan` : `Certificate, ${r.courses?.title || "course"}`}</span>
+                    <span className="adm-cell-muted" title={fullDate(r.created_at)}> Sent {timeAgo(r.created_at)}</span>
+                  </td>
+                  <td className="adm-cell-right tv-num" data-label="Amount">{taka(r.amount)}</td>
+                  <td className="st-pay-mono" data-label="Transaction ID">{r.transaction_id}</td>
+                  <td data-label="Status">
+                    <Badge tone={s.tone}>{s.label}</Badge>
+                    {r.status === "rejected" && r.admin_note && <div className="st-pay-note">{r.admin_note}</div>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {list.some((r) => r.status === "rejected") && (
+        <p className="adm-help" style={{ marginTop: 8 }}>
+          If a payment wasn't confirmed, check the transaction ID and send it again, or reply to the email we sent.
+        </p>
+      )}
+    </section>
   );
 }

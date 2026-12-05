@@ -18,6 +18,7 @@ const NAV = [
     items: [
       { to: "/admin/users", label: "Users", icon: "users", superOnly: true },
       { to: "/admin/approvals", label: "Approvals", icon: "userCheck", superOnly: true, countKey: "pending" },
+      { to: "/admin/payments", label: "Payments", icon: "wallet", countKey: "payments" },
     ],
   },
   {
@@ -93,6 +94,7 @@ const STUDENT_NAV = [
     items: [
       { to: "/leaderboard", label: "Leaderboard", icon: "award" },
       { to: "/profile", label: "Profile", icon: "user" },
+      { to: "/payment", label: "Plans and payments", icon: "wallet" },
     ],
   },
 ];
@@ -104,6 +106,7 @@ const SHARED_TITLES = [
   { to: "/courses", label: "Courses" },
   { to: "/classes", label: "Live classes" },
   { to: "/projects", label: "Projects" },
+  { to: "/payment", label: "Plans and payments" },
 ];
 
 function pageTitle(pathname, nav) {
@@ -126,7 +129,7 @@ export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [counts, setCounts] = useState({ pending: 0, review: 0 });
+  const [counts, setCounts] = useState({ pending: 0, review: 0, payments: 0 });
   const [searchOpen, setSearchOpen] = useState(false);
 
   // Ctrl/Cmd+K opens search; Escape closes it.
@@ -158,7 +161,8 @@ export default function AdminLayout() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // Sidebar badge counts: sign-ups waiting (super admins) and auto-failed
+  // Sidebar badge counts: sign-ups waiting (super admins), payments to
+  // confirm (admins) and auto-failed
   // submissions waiting for a teacher's look (RLS limits teachers to their
   // own students).
   useEffect(() => {
@@ -172,6 +176,15 @@ export default function AdminLayout() {
           .eq("status", "pending")
           .then(({ count }) => {
             if (!cancelled) setCounts((c) => ({ ...c, pending: count || 0 }));
+          });
+      }
+      if (isAdmin) {
+        supabase
+          .from("payment_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+          .then(({ count }) => {
+            if (!cancelled) setCounts((c) => ({ ...c, payments: count || 0 }));
           });
       }
       supabase
@@ -190,7 +203,7 @@ export default function AdminLayout() {
       cancelled = true;
       window.removeEventListener("admin:counts-changed", load);
     };
-  }, [isStaff, isSuperAdmin, location.pathname]);
+  }, [isStaff, isAdmin, isSuperAdmin, location.pathname]);
 
   const email = profile?.email || user?.email || "";
   const name = profile?.full_name?.trim() || email.split("@")[0] || "You";

@@ -806,3 +806,371 @@ a.st-task:focus-visible {
     animation: none;
   }
 }
+
+/* ── Payments (/payment) ─────────────────────────────── */
+
+.st-pay-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.st-pay-plan {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--adm-radius);
+  background: var(--surface);
+}
+
+.st-pay-plan-popular {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.st-pay-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-pay-plan-name {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--txt);
+}
+
+.st-pay-plan-price {
+  margin: 10px 0 14px;
+  font-family: var(--adm-font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-pay-plan-period {
+  margin-left: 4px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--txt-dim);
+}
+
+.st-pay-plan-features {
+  flex: 1;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--txt-sec);
+}
+
+.st-pay-plan-features li {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.st-pay-plan-features li > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--success);
+}
+
+.st-pay-plan-foot .adm-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Steps: a real sequence, so numbered. */
+.st-pay-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--txt-dim);
+}
+
+.st-pay-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-pay-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.st-pay-step-on {
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.st-pay-step-on .st-pay-step-num {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.st-pay-step-done .st-pay-step-num {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.st-pay-card {
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--adm-radius);
+  background: var(--surface);
+}
+
+.st-pay-send {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+}
+
+.st-pay-send-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-pay-for {
+  font-size: 14px;
+  color: var(--txt-sec);
+}
+
+.st-pay-for strong {
+  color: var(--txt);
+}
+
+/* The one loud element: the exact amount to send. */
+.st-pay-amount {
+  margin: 4px 0 18px;
+  font-family: var(--adm-font-display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+}
+
+.st-pay-to {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.st-pay-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--adm-radius-sm);
+  background: var(--bg);
+}
+
+.st-pay-copy-label {
+  flex: 0 0 auto;
+  min-width: 112px;
+  font-size: 12px;
+  color: var(--txt-dim);
+}
+
+.st-pay-copy-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--txt);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.st-pay-h {
+  margin: 22px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--txt);
+}
+
+.st-pay-howto {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--txt-sec);
+}
+
+.st-pay-qr {
+  flex: 0 0 220px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--adm-radius);
+  background: #fff;
+  text-align: center;
+}
+
+.st-pay-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.st-pay-qr figcaption {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #52525b;
+}
+
+.st-pay-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.st-pay-lede {
+  margin: 6px 0 16px;
+  font-size: 14px;
+  color: var(--txt-sec);
+}
+
+.st-pay-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 16px;
+  margin-bottom: 18px;
+}
+
+/* The grid gap spaces these; drop the stacked-field margin. */
+.st-pay-fields .adm-field + .adm-field {
+  margin-top: 0;
+}
+
+.st-pay-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.02em;
+}
+
+.st-pay-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 9px 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--adm-radius-sm);
+  font-size: 13px;
+  color: var(--txt-sec);
+  cursor: pointer;
+}
+
+.st-pay-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-pay-file:hover,
+.st-pay-file:focus-within {
+  border-color: var(--accent);
+  color: var(--txt);
+}
+
+.st-pay-file:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.st-pay-file-on {
+  border-style: solid;
+  color: var(--txt);
+}
+
+.st-pay-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.st-pay-history {
+  margin-top: 28px;
+}
+
+.st-pay-note {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--txt-sec);
+}
+
+@media (max-width: 760px) {
+  .st-pay-card {
+    padding: 18px;
+  }
+
+  /* On a phone the number matters more than a QR you can't scan on the same screen. */
+  .st-pay-send {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+
+  .st-pay-qr {
+    flex-basis: auto;
+    width: min(240px, 100%);
+    align-self: center;
+  }
+
+  .st-pay-amount {
+    font-size: 34px;
+  }
+
+  .st-pay-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .st-pay-copy-label {
+    min-width: 0;
+  }
+
+  .st-pay-actions {
+    flex-direction: column-reverse;
+  }
+
+  .st-pay-actions .adm-btn {
+    justify-content: center;
+  }
+}
+
+/* Admin payments table */
+.st-pay-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}

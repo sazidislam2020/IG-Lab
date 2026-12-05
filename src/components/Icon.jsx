@@ -247,6 +247,26 @@ const PATHS = {
       <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
     </>
   ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 15V4" />
+      <path d="m7 9 5-5 5 5" />
+      <path d="M5 20h14" />
+    </>
+  ),
+  wallet: (
+    <>
+      <path d="M4 8V7a2 2 0 0 1 2-2h11v4" />
+      <rect x="4" y="9" width="16" height="10" rx="2" />
+      <circle cx="16" cy="14" r="1.2" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size = 20, strokeWidth = 2, style = {} }) {

@@ -512,14 +512,29 @@ function Footer({ S, TC }) {
           </div>
           <div className="footer-links" style={{ display: "flex", gap: 48, flexWrap: "wrap" }}>
             {[
-              { head: "Platform", links: ["Features", "Pricing", "How It Works"] },
-              { head: "Resources", links: ["Documentation", "Community", "Blog"] },
-              { head: "Legal", links: ["Privacy", "Terms", "Contact"] },
-            ].map((col, i) => (
-              <div key={i} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {
+                head: "Platform",
+                links: [
+                  { label: "Features", href: "#features" },
+                  { label: "How it works", href: "#how" },
+                  { label: "Pricing", href: "#pricing" },
+                ],
+              },
+              {
+                head: "Account",
+                links: [
+                  { label: "Sign in", href: "/login" },
+                  { label: "Create an account", href: "/signup" },
+                ],
+              },
+              ...(S.footer_contact_email
+                ? [{ head: "Contact", links: [{ label: S.footer_contact_email, href: `mailto:${S.footer_contact_email}` }] }]
+                : []),
+            ].map((col) => (
+              <div key={col.head} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div style={{ fontFamily: T.fontDisplay, fontSize: 12, fontWeight: 600, color: c.txt, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>{col.head}</div>
-                {col.links.map(l => (
-                  <a key={l} href="#" style={{ fontFamily: T.fontBody, fontSize: 13, color: c.txtDim, textDecoration: "none", transition: "color 0.2s" }}>{l}</a>
+                {col.links.map((l) => (
+                  <a key={l.label} href={l.href} style={{ fontFamily: T.fontBody, fontSize: 13, color: c.txtDim, textDecoration: "none", transition: "color 0.2s" }}>{l.label}</a>
                 ))}
               </div>
             ))}

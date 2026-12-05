@@ -176,7 +176,6 @@ export default function CourseDetailPage() {
             certBlock={certBlock}
             certDisabled={course.certificate_enabled === false}
             progress={{ pct: course.pct, doneTasks: course.done, totalTasks: course.total, isComplete: course.pct === 100 }}
-            onUnlocked={setCertificate}
           />
         </div>
       )}

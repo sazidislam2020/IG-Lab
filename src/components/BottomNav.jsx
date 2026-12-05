@@ -18,7 +18,7 @@ export default function BottomNav() {
   if (location.pathname === "/teacher" || location.pathname.startsWith("/teacher/")) return null;
   // Staff use the sidebar shell's menu on the shared pages too; students keep
   // this bar everywhere so phone navigation stays the same across the app.
-  const SHELL = ["/dashboard", "/courses", "/leaderboard", "/profile"];
+  const SHELL = ["/dashboard", "/courses", "/leaderboard", "/profile", "/payment"];
   const SHELL_EXACT = ["/classes", "/projects"]; // their sub-pages are full screen
   const inShell =
     SHELL_EXACT.includes(location.pathname) ||

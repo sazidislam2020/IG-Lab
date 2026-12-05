@@ -83,7 +83,7 @@ function render(t: string, d: Record<string, unknown>, site: string): { subject:
     case "admin_new_signup":
       return {
         subject: `New sign-up: ${String(d.name ?? "")}`,
-        body: `<p>${esc(d.name)} (${esc(d.email)}) signed up and is waiting for approval.</p>${button(`${site}/admin/users`, "Review sign-ups")}`,
+        body: `<p>${esc(d.name)} (${esc(d.email)}) signed up and is waiting for approval.</p>${button(`${site}/admin/approvals`, "Review sign-ups")}`,
       };
     case "admin_new_payment":
       return {

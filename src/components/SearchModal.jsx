@@ -40,7 +40,8 @@ export default function SearchModal({ isOpen, onClose }) {
 
   async function search(q) {
     setLoading(true);
-    const searchTerm = `%${q}%`;
+    // Commas, brackets and quotes would break PostgREST's or() filter.
+    const searchTerm = `%${q.replace(/[,()"\\%*]/g, " ").trim()}%`;
 
     // Search courses
     const { data: courses } = await supabase
@@ -49,12 +50,20 @@ export default function SearchModal({ isOpen, onClose }) {
       .or(`title.ilike.${searchTerm},description.ilike.${searchTerm}`)
       .limit(5);
 
-    // Search tasks
-    const { data: tasks } = await supabase
+    // Search tasks. A task reaches its course through a level or through a
+    // course module, so ask for both and show whichever it has.
+    const { data: taskRows } = await supabase
       .from("tasks")
-      .select("id, title, language, levels!inner(title, courses!inner(id, title))")
-      .or(`title.ilike.${searchTerm}`)
+      .select("id, title, language, levels(courses(id, title)), module_tasks(course_modules(courses(id, title)))")
+      .ilike("title", searchTerm)
       .limit(5);
+    const tasks = (taskRows || []).map((t) => ({
+      ...t,
+      courseTitle:
+        t.levels?.courses?.title ||
+        t.module_tasks?.find((m) => m.course_modules?.courses)?.course_modules.courses.title ||
+        "",
+    }));
 
     // Search students (admin only)
     let students = [];
@@ -156,7 +165,7 @@ export default function SearchModal({ isOpen, onClose }) {
                 >
                   <div style={S.resultTitle}>{task.title}</div>
                   <div style={S.resultDesc}>
-                    {task.language} · {task.levels?.courses?.title}
+                    {task.courseTitle ? `${task.language} · ${task.courseTitle}` : task.language}
                   </div>
                 </div>
               ))}

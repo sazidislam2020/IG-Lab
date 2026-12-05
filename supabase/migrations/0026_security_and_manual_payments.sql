@@ -169,6 +169,13 @@ values
    'Instructions', 'One step per line. Shown above the QR code.', 5)
 on conflict (setting_key) do nothing;
 
+-- The home page footer had links to pages that don't exist; it now links
+-- to real places, plus this address when it's filled in.
+insert into site_settings (category, setting_key, setting_value, setting_type, label, description, sort_order)
+values ('footer', 'footer_contact_email', '', 'text',
+        'Contact email', 'Shown in the footer as a Contact link. Leave empty to hide it.', 83)
+on conflict (setting_key) do nothing;
+
 -- 7b. Requests
 create table if not exists payment_requests (
   id              uuid primary key default gen_random_uuid(),

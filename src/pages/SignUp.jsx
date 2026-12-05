@@ -63,7 +63,7 @@ export default function SignUp() {
           <h1 style={styles.title}>Account created!</h1>
           <p style={styles.subtitle}>
             Your account is <strong style={{ color: t.warn }}>pending approval</strong>.
-            An administrator will review your registration soon.
+            An administrator will review it soon. We've emailed {email ? <strong>{email}</strong> : "you"} to confirm we got it.
           </p>
           <div style={styles.pendingInfo}>
             <p style={styles.pendingStep}><span style={styles.stepNum}>1</span> You registered successfully</p>
@@ -71,7 +71,7 @@ export default function SignUp() {
             <p style={styles.pendingStep}><span style={{ ...styles.stepNum, opacity: 0.3 }}>3</span> <span style={{ opacity: 0.5 }}>Sign in and start learning</span></p>
           </div>
           <p style={{ ...styles.subtitle, marginTop: 18, fontSize: 13 }}>
-            You'll be able to sign in once an administrator approves your account.
+            We'll email you again as soon as your account is approved. Check your spam folder if nothing arrives.
           </p>
 
           <AdminContact />
