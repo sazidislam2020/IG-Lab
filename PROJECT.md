@@ -42,6 +42,8 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `332acea` Security migration `0026` (+ `0027`), edge functions `submit-task`, `send-emails`, Judge0-based `execute-code` (**0026/0027 not run yet, functions not deployed**: see "Manual payments and emails: setup" below)
 - `93c8333` Manual payment pages (`/payment`, `/admin/payments`), QR upload in Site settings, search, service worker, footer, robot lab touch
 - `3092a2c` Task submit falls back to the old path until `submit-task` is deployed
+- `cc386f2` Update this list (setup steps)
+- `771a942` Admin payments layout fixes, proof opens without popup blocking, taller instruction box
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
@@ -150,8 +152,10 @@ old path until `submit-task` is deployed.
    as that student pay for a plan → "waiting for confirmation" email; Admin → Payments → Confirm → confirmation email,
    plan active on `/payment`. Check **Table editor → email_outbox** for `failed` rows and their `error`.
 
-Not tested in the browser yet (needs 0026 + an admin session): the Admin → Payments page and the Payments section of
-Site settings. The student payment steps were checked with sample settings on desktop and phone.
+Tested on 2026-12-05 after 0026 was run (as super admin): Admin → Payments with sample rows on desktop and phone
+(tabs, search, confirm/reject dialogs, proof link), the database functions' input checks, and the QR upload in
+Site settings (test file deleted afterwards). Not yet tested end to end: a real payment from a student, and emails
+(need the functions deployed and the webhook).
 
 ## Still open
 
