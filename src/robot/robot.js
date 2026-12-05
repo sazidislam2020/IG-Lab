@@ -48,6 +48,7 @@ export class Robot {
     this.trace = []; // tool positions for drawing the path
     this.fk = forward(spec, this.q);
     this.listeners = new Set();
+    this.completed = {}; // finished moves by label, for lesson checks
   }
 
   // ---------- commands ----------
@@ -200,7 +201,10 @@ export class Robot {
     const prev = this.qdRef;
     this.qdRef = q.map((v, i) => (v - this.qRef[i]) / INTERP_DT);
     this.qddRef = this.qdRef.map((v, i) => (v - prev[i]) / INTERP_DT);
-    if (m.t >= m.plan.T) this.motion = null;
+    if (m.t >= m.plan.T) {
+      this.motion = null;
+      this.completed[m.label] = (this.completed[m.label] || 0) + 1;
+    }
   }
 
   interpolateJog() {
@@ -310,7 +314,8 @@ export class Robot {
       }
       // Saturated motor for a while = overload.
       this.stallTime[i] = Math.abs(tau) >= avail * 0.98 && Math.abs(e) > 2 * RAD ? this.stallTime[i] + dt : 0;
-      if (ctl.type === "pid" && Math.abs(e) > 8 * RAD) {
+      // (Switched off during a tuning step test, as on real drives.)
+      if (ctl.type === "pid" && !this.stepTesting && Math.abs(e) > 8 * RAD) {
         this.raise(
           "following",
           `${j.name} fell ${Math.round(Math.abs(e) / RAD)} deg behind its target. The motor can't deliver the torque: payload too heavy or moving too fast.`

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
@@ -20,7 +21,6 @@ import Leaderboard from "./pages/Leaderboard";
 import StudentProfile from "./pages/StudentProfile";
 import AdminCourses from "./pages/AdminCourses";
 import AuditLog from "./pages/AuditLog";
-import Simulation from "./pages/Simulation";
 import LabGate from "./components/LabGate";
 import LearnGate from "./components/LearnGate";
 import ProjectsPage from "./pages/ProjectsPage";
@@ -39,6 +39,9 @@ import AdminOverview from "./pages/admin/AdminOverview";
 import AdminLayout from "./components/admin/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BottomNav from "./components/BottomNav";
+
+// The robot lab pulls in three.js and the Rapier physics engine: load it only when opened.
+const RobotLab = lazy(() => import("./pages/robotlab/RobotLab"));
 
 // Unknown URL: signed-in users go to the dashboard instead of the public
 // landing page; signed-out visitors see the landing page.
@@ -192,13 +195,15 @@ export default function App() {
           />
 
 
-          {/* 3D Simulation */}
+          {/* Robot lab (3D work cell, teach pendant, lessons) */}
           <Route
             path="/simulation"
             element={
               <ProtectedRoute>
                 <LabGate>
-                  <Simulation />
+                  <Suspense fallback={<div style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#888" }}>Loading the robot lab…</div>}>
+                    <RobotLab />
+                  </Suspense>
                 </LabGate>
               </ProtectedRoute>
             }

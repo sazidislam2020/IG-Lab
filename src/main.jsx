@@ -19,10 +19,9 @@ window.addEventListener("pageshow", (event) => {
   }
 });
 
-// NOTE: StrictMode is intentionally NOT used here. The 3D simulation page
-// (Simulation.jsx) keeps physics singletons at module scope and starts its
-// animation loop in a mount effect; StrictMode's dev double-mount would run
-// two physics loops against the same world and double-apply impulses.
+// NOTE: StrictMode is not used here. It was turned off for the old 3D page;
+// the new robot lab cleans up after itself, but other pages haven't been
+// checked under StrictMode's double effects yet.
 createRoot(document.getElementById("root")).render(
   <App />
 );

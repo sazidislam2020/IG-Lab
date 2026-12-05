@@ -11,7 +11,9 @@ export default function BottomNav() {
   const styles = makeStyles(t);
 
   // Don't show on landing, login, signup, password-reset pages
-  const hideOn = ["/", "/login", "/signup", "/reset-password"];
+  // The robot lab is a full-screen tool with its own Back link and a panel
+  // at the bottom of the screen on phones.
+  const hideOn = ["/", "/login", "/signup", "/reset-password", "/simulation"];
   if (hideOn.includes(location.pathname)) return null;
   // The admin area has its own navigation (sidebar / mobile drawer).
   if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) return null;
