@@ -38,7 +38,10 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `e4304f8` and `f0fbb44` Update this list
 - `c0e1318` Rebuilt Live classes and Projects pages (shared shell; host email no longer shown to students)
 - `bfa45a4` Update this list
-- the host-name commit: `supabase/migrations/0025_host_name_without_email.sql` (**already run on the live DB on 2026-12-05**; 10 classes had the host's email as host_name)
+- `8a4df3a` host names: `supabase/migrations/0025_host_name_without_email.sql` (**already run on the live DB on 2026-12-05**; 10 classes had the host's email as host_name)
+- `332acea` Security migration `0026` (+ `0027`), edge functions `submit-task`, `send-emails`, Judge0-based `execute-code` (**0026/0027 not run yet, functions not deployed**: see "Manual payments and emails: setup" below)
+- `93c8333` Manual payment pages (`/payment`, `/admin/payments`), QR upload in Site settings, search, service worker, footer, robot lab touch
+- `3092a2c` Task submit falls back to the old path until `submit-task` is deployed
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
@@ -101,18 +104,57 @@ Manual smoke test (logged in):
 | Runner outage burned the student's single attempt | `src/pages/TaskPage.jsx` |
 | Teacher "Courses" card / admin "Approve" nav bounced | `src/pages/Dashboard.jsx`, `src/components/BottomNav.jsx` |
 
-Revenue includes demo-payment rows until a real gateway replaces `activate_demo_subscription`.
+Revenue includes old demo-payment rows. From 0026 on, a payment row is only written when an admin confirms a manual payment.
 
-## Still open (not in this push)
+## Manual payments and emails: setup (owner, in this order)
 
-Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). The next change is a DB migration
-(`supabase/migrations/0026_*.sql`, run in the Supabase SQL editor or via `supabase db push`) for these:
-- students can pass tasks by forging `output` (answers are readable)
-- the 0019 policy "Staff can award points" lets any teacher award points to anyone
-- teachers can edit any course's tasks / `is_free`
-- paid modules gated only in the UI
-- `unlock_certificate` free + no `search_path`
-- signup name lost when email confirmation is on
-- a teacher's manual pass doesn't trigger course completion (needs an AFTER UPDATE trigger)
+There is no payment gateway. Students send money by bKash/Nagad/etc., then enter the number they paid from, the
+transaction ID and an optional screenshot or PDF on `/payment`. An admin checks it in **Admin → Payments** and confirms
+or rejects it. Emails go out when a student signs up, is approved or rejected, sends a payment, and when it's
+confirmed or rejected. Admins get an email for each new sign-up and payment.
 
-Other open items: the payment page is demo-only, the `execute-code` edge function isn't deployed (runs fall back to public Judge0), `public/sw.js` caches everything forever, the simulation has no touch controls, and the landing footer links are `#`.
+The site works if it's pushed before these steps: payments show "aren't set up yet", and task submissions use the
+old path until `submit-task` is deployed.
+
+1. **Run `supabase/migrations/0026_security_and_manual_payments.sql`** in the Supabase SQL editor (safe to re-run). It:
+   drops "Staff can award points"; makes tasks/modules/module tasks admin-write-only; adds the paid-module check
+   `task_open_to()`; triggers completion on a teacher's manual pass; saves the sign-up name (and backfills it);
+   removes `unlock_certificate` and `activate_demo_subscription`; adds `payment_requests` with
+   `submit_payment_request()` / `review_payment_request()`; creates the storage buckets `payment-proofs` (private)
+   and `site-assets` (public, for the QR); adds the Payments settings and a footer contact email; adds
+   `email_outbox` and its triggers.
+2. **Email provider (Resend, free tier is enough to start).** Create an account at resend.com, verify a domain you
+   own (until then it can only send to your own address), and create an API key. Keep the key out of git and out of this file.
+3. **Deploy the edge functions** (Supabase CLI; sign in yourself, don't paste tokens into shared places):
+   ```powershell
+   cd "C:\Abir\Ignite Lab\ignite-lab-app-day3"
+   npx supabase login
+   npx supabase link --project-ref <your project ref>
+   npx supabase functions deploy submit-task
+   npx supabase functions deploy execute-code
+   npx supabase functions deploy send-emails --no-verify-jwt
+   npx supabase secrets set RESEND_API_KEY=<key> EMAIL_FROM="Ignite Lab <noreply@your-domain>" SITE_URL=https://ig-lab-phi.vercel.app EMAIL_WEBHOOK_SECRET=<long random string>
+   ```
+   Optional: `JUDGE0_URL` (+ `JUDGE0_KEY`, `JUDGE0_HOST` for RapidAPI) to use your own Judge0 instead of the free
+   public `ce.judge0.com`, which is rate-limited. If the CLI changes `supabase/.temp/cli-latest`, don't commit it
+   (`git checkout -- supabase/.temp/cli-latest`).
+4. **Database webhook** (Dashboard → Database → Webhooks → Create): table `email_outbox`, event **Insert**, type
+   **Supabase Edge Functions** → `send-emails`, method POST, add header `x-webhook-secret: <the same secret>`.
+   Each call sends every queued email (failed ones are retried up to 3 times on the next call).
+5. **Test a submission** as a student on a free task (Run, then Submit). When it's graded, **run
+   `supabase/migrations/0027_submissions_server_only.sql`**. That closes direct inserts, so students can no longer
+   forge output. Don't run 0027 before `submit-task` works.
+6. **Admin → Site settings → Payments**: method, receiving number, account type, instructions (one step per line),
+   and upload the QR code. **Footer**: contact email (optional).
+7. **Smoke test**: sign up a test account → "we got your sign-up" email + admin email; approve it → approval email;
+   as that student pay for a plan → "waiting for confirmation" email; Admin → Payments → Confirm → confirmation email,
+   plan active on `/payment`. Check **Table editor → email_outbox** for `failed` rows and their `error`.
+
+Not tested in the browser yet (needs 0026 + an admin session): the Admin → Payments page and the Payments section of
+Site settings. The student payment steps were checked with sample settings on desktop and phone.
+
+## Still open
+
+Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list
+is now fixed in the commits above, once 0026/0027 are run and the functions deployed. Expected task outputs stay
+visible to students on purpose: they're the target the student codes toward, and grading now runs on the server.
