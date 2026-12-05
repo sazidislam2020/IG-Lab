@@ -35,6 +35,8 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `aff1ba1` Update this list
 - `9781109` Starter-code fix: `supabase/migrations/0024_fix_seed_newlines.sql` (**already applied to the live DB on 2026-12-05**; 7 tasks had literal `\n` in starter code, and the Calculator boss task in expected output too)
 - `bfabf9b` Rebuilt student pages: Home, Courses, course page, Leaderboard, Profile (all in the shared sidebar shell; search moved to the top bar)
+- `e4304f8` and `f0fbb44` Update this list
+- `c0e1318` Rebuilt Live classes and Projects pages (shared shell; host email no longer shown to students)
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
