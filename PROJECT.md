@@ -110,6 +110,13 @@ Revenue includes old demo-payment rows. From 0026 on, a payment row is only writ
 
 ## Manual payments and emails: setup (owner, in this order)
 
+**Progress (2026-12-05):** 0026 is run. Resend account created (Google sign-in, sazidislam2020). Database Webhooks
+enabled. Function settings `SITE_URL` and `EMAIL_FROM` (`Ignite Lab <onboarding@resend.dev>`, Resend's test sender:
+it only delivers to the Resend account's own address until you verify a domain and change it) are set. Still to do:
+create the Resend API key and add `RESEND_API_KEY` + `EMAIL_WEBHOOK_SECRET` (owner types them), deploy the functions,
+create the webhook, run 0027, fill in the payment settings. GitHub: `abirulislam-ops` was invited as a collaborator;
+the push works once that account accepts the invite.
+
 There is no payment gateway. Students send money by bKash/Nagad/etc., then enter the number they paid from, the
 transaction ID and an optional screenshot or PDF on `/payment`. An admin checks it in **Admin → Payments** and confirms
 or rejects it. Emails go out when a student signs up, is approved or rejected, sends a payment, and when it's
