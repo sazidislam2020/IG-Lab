@@ -110,6 +110,25 @@ export function SearchInput({ value, onChange, placeholder = "Search", label = "
   );
 }
 
+/** On/off switch (a real checkbox underneath, announced as a switch). */
+export function Switch({ checked, onChange, label, disabled = false, hideLabel = false }) {
+  return (
+    <label className={`adm-switch${disabled ? " adm-switch-disabled" : ""}`}>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="adm-switch-track" aria-hidden="true">
+        <span className="adm-switch-thumb" />
+      </span>
+      <span className={hideLabel ? "sr-only" : "adm-switch-label"}>{label}</span>
+    </label>
+  );
+}
+
 /** Labelled form field. Children receive the generated id via render prop or use `id`. */
 export function Field({ label, help, children, id }) {
   const auto = useId();

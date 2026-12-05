@@ -1,767 +1,1254 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../contexts/AuthContext';
-import { useTheme } from '../contexts/ThemeContext';
-import Icon from '../components/Icon';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { supabase } from "../lib/supabase";
+import { useAuth } from "../contexts/AuthContext";
+import Icon from "../components/Icon";
+import {
+  PageHeader,
+  Panel,
+  Button,
+  Badge,
+  EmptyState,
+  Skeleton,
+  SearchInput,
+  Switch,
+  Field,
+  Dialog,
+  useToast,
+} from "../components/admin/ui";
+import "./AdminCourses.css";
 
-const makeStyles = (t) => ({
-  page: { minHeight: '100vh', background: t.bg, color: t.txt, fontFamily: "'Inter',sans-serif" },
-  nav: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 32px', borderBottom: `1px solid ${t.border}`, background: t.surface, position: 'sticky', top: 0, zIndex: 100 },
-  brand: { display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'Space Grotesk',sans-serif", fontWeight: 700, fontSize: 16 },
-  spark: { width: 9, height: 9, background: t.accent, borderRadius: 2, transform: 'rotate(45deg)', boxShadow: '0 0 10px #f97316' },
-  navRight: { display: 'flex', alignItems: 'center', gap: 16 },
-  signOutBtn: { background: 'transparent', border: `1px solid ${t.borderLight}`, color: t.txt, padding: '8px 16px', borderRadius: 6, fontSize: 13, cursor: 'pointer' },
-  main: { maxWidth: 1180, margin: '0 auto', padding: '40px 32px' },
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 32 },
-  title: { fontSize: 28, fontWeight: 800, color: t.txt },
-  btn: { display: 'inline-flex', alignItems: 'center', gap: 6, background: `linear-gradient(135deg, ${t.accent}, #ef4444)`, color: t.accentInk, border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer' },
-  btnGhost: { background: 'transparent', color: t.txtDim, border: `1px solid ${t.borderLight}`, borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
-  btnDanger: { background: 'rgba(239,68,68,0.12)', color: t.danger, border: '1px solid rgba(239,68,68,0.2)', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
-  card: { background: t.card, border: `1px solid ${t.border}`, borderRadius: 16, padding: 24, marginBottom: 16 },
-  cardHeader: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  cardTitle: { fontSize: 18, fontWeight: 700, color: t.txt },
-  cardDesc: { fontSize: 14, color: t.txtDim, marginBottom: 12 },
-  cardMeta: { display: 'flex', gap: 12, flexWrap: 'wrap' },
-  badge: { fontSize: 12, fontWeight: 600, padding: '4px 12px', borderRadius: 8, background: 'rgba(249,115,22,0.12)', color: t.accentLink },
-  badgeBlue: { fontSize: 12, fontWeight: 600, padding: '4px 12px', borderRadius: 8, background: 'rgba(56,189,248,0.12)', color: t.info },
-  // Modal
-  modalOverlay: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200 },
-  modal: { background: t.card, border: `1px solid ${t.borderLight}`, borderRadius: 16, padding: 32, width: '90%', maxWidth: 500 },
-  modalTitle: { fontSize: 20, fontWeight: 700, color: t.txt, marginBottom: 20 },
-  label: { display: 'block', fontSize: 13, fontWeight: 600, color: t.txtDim, marginBottom: 6, marginTop: 16 },
-  input: { width: '100%', background: t.bg, border: `1px solid ${t.borderLight}`, borderRadius: 8, padding: '10px 14px', fontSize: 14, color: t.txt, outline: 'none', boxSizing: 'border-box' },
-  textarea: { width: '100%', background: t.bg, border: `1px solid ${t.borderLight}`, borderRadius: 8, padding: '10px 14px', fontSize: 14, color: t.txt, outline: 'none', minHeight: 80, resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' },
-  select: { width: '100%', background: t.bg, border: `1px solid ${t.borderLight}`, borderRadius: 8, padding: '10px 14px', fontSize: 14, color: t.txt, outline: 'none', boxSizing: 'border-box' },
-  modalActions: { display: 'flex', gap: 12, justifyContent: 'flex-end', marginTop: 24 },
-  loading: { textAlign: 'center', padding: 60, color: t.txtDim },
-  tabs: { display: 'flex', gap: 8, marginBottom: 24 },
-  tab: { padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, color: t.txtDim, transition: 'all 0.15s' },
-  tabActive: { background: 'rgba(249,115,22,0.12)', borderColor: 'rgba(249,115,22,0.3)', color: t.accentLink },
-  list: { marginTop: 16 },
-  listItem: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: t.card, border: `1px solid ${t.border}`, borderRadius: 8, marginBottom: 8 },
-  listItemInfo: { flex: 1 },
-  listItemTitle: { fontSize: 14, fontWeight: 600, color: t.txt },
-  listItemMeta: { fontSize: 12, color: t.txtDim, marginTop: 2 },
-  btnSmall: { padding: '6px 14px', fontSize: 12, fontWeight: 600, borderRadius: 6, cursor: 'pointer', border: 'none', marginLeft: 8 },
-  empty: { textAlign: 'center', padding: 40, color: t.txtDim, fontSize: 14 },
-});
+const LANGUAGES = ["python", "javascript", "java", "c", "cpp", "html", "css"];
+const MODULE_TYPES = [
+  { value: "live", label: "Live class", icon: "video" },
+  { value: "classwork", label: "Classwork", icon: "code" },
+  { value: "homework", label: "Homework", icon: "check" },
+  { value: "boss", label: "Boss challenge", icon: "bolt" },
+];
+const typeOf = (v) => MODULE_TYPES.find((m) => m.value === v) || { value: v, label: v || "Module", icon: "book" };
+const count = (rel) => rel?.[0]?.count || 0;
+const certOn = (course) => course?.certificate_enabled !== false;
+const NOT_SAVED = "Nothing was saved. Your account may not have permission to change this.";
 
-const LANGUAGES = ['python', 'javascript', 'java', 'c', 'cpp', 'html', 'css'];
-
-const MODULE_ICONS = { live: 'video', classwork: 'code', homework: 'check', boss: 'bolt' };
-const MODULE_TYPES = ['live', 'classwork', 'homework', 'boss'];
+// ─────────────────────────────────────────────────────────────────────────────
 
 export default function AdminCourses() {
-  const { colors: t } = useTheme();
-  const S = makeStyles(t);
-  const { profile, signOut } = useAuth();
+  const { profile } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const courseId = params.get("course");
+  const moduleId = params.get("module");
+
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(null); // 'course', 'module', 'task'
-  const [editingItem, setEditingItem] = useState(null);
-  const [selectedCourse, setSelectedCourse] = useState(null);
-  const [selectedModule, setSelectedModule] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [query, setQuery] = useState("");
+
   const [modules, setModules] = useState([]);
+  const [modulesLoading, setModulesLoading] = useState(false);
   const [tasks, setTasks] = useState([]);
-  const [activeTab, setActiveTab] = useState('courses');
-  const [toggling, setToggling] = useState(null);
+  const [tasksLoading, setTasksLoading] = useState(false);
 
-  // Certificate management
-  const [certCourse, setCertCourse] = useState(null); // course being managed
-  const [certStudents, setCertStudents] = useState([]); // enrollment rows + status
-  const [certLoading, setCertLoading] = useState(false);
+  const [busy, setBusy] = useState(null); // id of the row being toggled, or "all"
+  const [dialog, setDialog] = useState(null); // { type, item?, ... }
+  const [toastNode, toast] = useToast();
 
-  // Teacher assignment (roster-based access)
-  const [teachCourse, setTeachCourse] = useState(null);
-  const [teachAssigned, setTeachAssigned] = useState([]);
-  const [teachCandidates, setTeachCandidates] = useState([]);
-  const [teachLoading, setTeachLoading] = useState(false);
-  const [teachPick, setTeachPick] = useState("");
+  const course = courses.find((c) => c.id === courseId) || null;
+  const mod = modules.find((m) => m.id === moduleId) || null;
 
-  // Form state
-  const [form, setForm] = useState({});
+  const go = (next) => {
+    const p = {};
+    if (next.course) p.course = next.course;
+    if (next.module) p.module = next.module;
+    setParams(p);
+    window.scrollTo(0, 0);
+  };
+  const closeDialog = useCallback(() => setDialog(null), []);
 
-  useEffect(() => { fetchCourses(); }, []);
+  // ── Loading ────────────────────────────────────────────────────────────────
 
-  async function fetchCourses() {
-    const { data } = await supabase.from('courses')
-      .select('*, course_modules(count), course_enrollments(count)')
-      .order('created_at');
-    setCourses(data || []);
+  const fetchCourses = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("courses")
+      .select("*, course_modules(count), course_enrollments(count)")
+      .order("created_at");
+    if (error) setLoadError(error.message);
+    else {
+      setLoadError("");
+      setCourses(data || []);
+    }
     setLoading(false);
-  }
+  }, []);
 
-  async function toggleCourseFree(course) {
-    const newFree = !course.is_free;
-    await supabase.from('courses').update({ is_free: newFree }).eq('id', course.id);
-    setCourses(prev => prev.map(c => c.id === course.id ? { ...c, is_free: newFree } : c));
-  }
-
-  async function toggleCourseCertificate(course) {
-    const next = course.certificate_enabled === false ? true : false;
-    const { error } = await supabase.from('courses').update({ certificate_enabled: next }).eq('id', course.id);
-    if (error) { alert('Failed to update: ' + error.message); return; }
-    setCourses(prev => prev.map(c => c.id === course.id ? { ...c, certificate_enabled: next } : c));
-  }
-
-  async function saveCertPrice() {
-    if (!certCourse) return;
-    const price = Math.max(0, Number(certCourse.certificate_price) || 0);
-    const { error } = await supabase.from('courses').update({ certificate_price: price }).eq('id', certCourse.id);
-    if (error) { alert('Failed to save price (is migration 0023 applied?): ' + error.message); return; }
-    setCertCourse(c => ({ ...c, certificate_price: price }));
-    setCourses(prev => prev.map(c => c.id === certCourse.id ? { ...c, certificate_price: price } : c));
-  }
-
-  async function openCertManager(course) {
-    setTeachCourse(null);
-    setCertCourse(course);
-    setCertLoading(true);
-    // Enrolled students
-    const { data: enrollments } = await supabase
-      .from('course_enrollments')
-      .select('user_id, profiles(full_name, email)')
-      .eq('course_id', course.id);
-    // Issued certificates for this course
-    const { data: certs } = await supabase
-      .from('certificates')
-      .select('id, user_id, certificate_id, earned_at')
-      .eq('course_id', course.id);
-    // Blocks for this course
-    const { data: blocks } = await supabase
-      .from('certificate_blocks')
-      .select('id, user_id, reason')
-      .eq('course_id', course.id);
-
-    const rows = (enrollments || []).map(en => ({
-      user_id: en.user_id,
-      name: en.profiles?.full_name || en.profiles?.email || en.user_id,
-      cert: (certs || []).find(c => c.user_id === en.user_id) || null,
-      block: (blocks || []).find(b => b.user_id === en.user_id) || null,
-    }));
-    setCertStudents(rows);
-    setCertLoading(false);
-  }
-
-  async function openTeacherManager(course) {
-    setCertCourse(null);
-    setTeachCourse(course);
-    setTeachLoading(true);
-    setTeachPick("");
-    // Teachers assigned to this course
-    const { data: rows } = await supabase
-      .from('course_teachers')
-      .select('id, teacher_id, profiles!course_teachers_teacher_id_fkey(full_name, email)')
-      .eq('course_id', course.id);
-    const assigned = (rows || []).map(r => ({
-      id: r.id,
-      teacher_id: r.teacher_id,
-      full_name: r.profiles?.full_name || '',
-      email: r.profiles?.email || '',
-    }));
-    setTeachAssigned(assigned);
-    // Approved teachers not yet assigned to this course
-    const { data: allTeachers } = await supabase
-      .from('profiles')
-      .select('id, full_name, email')
-      .eq('role', 'teacher')
-      .eq('status', 'approved');
-    const assignedIds = new Set(assigned.map(a => a.teacher_id));
-    setTeachCandidates((allTeachers || []).filter(tc => !assignedIds.has(tc.id)));
-    setTeachLoading(false);
-  }
-
-  async function assignTeacher() {
-    if (!teachPick || !teachCourse) return;
-    await supabase.from('course_teachers').insert({
-      course_id: teachCourse.id,
-      teacher_id: teachPick,
-      assigned_by: profile?.id || null,
-    });
-    openTeacherManager(teachCourse);
-  }
-
-  async function unassignTeacher(rowId) {
-    if (!window.confirm('Remove this teacher from the course?')) return;
-    await supabase.from('course_teachers').delete().eq('id', rowId);
-    openTeacherManager(teachCourse);
-  }
-
-  async function blockStudentCertificate(userId, name) {
-    const reason = window.prompt(
-      `Block ${name} from the certificate for "${certCourse.title}"?\n\nEnter the message the student will see:`,
-      'You are not eligible for this certificate. Please contact your instructor.'
-    );
-    if (reason === null) return;
-    const { error } = await supabase.from('certificate_blocks').upsert({
-      user_id: userId,
-      course_id: certCourse.id,
-      reason: reason || 'You are not eligible for this certificate.',
-    });
-    if (error) { alert('Failed to block: ' + error.message); return; }
-    openCertManager(certCourse);
-  }
-
-  async function unblockStudentCertificate(userId) {
-    if (!window.confirm('Allow this student to earn the certificate again?')) return;
-    await supabase.from('certificate_blocks').delete()
-      .eq('user_id', userId).eq('course_id', certCourse.id);
-    openCertManager(certCourse);
-  }
-
-  async function revokeCertificate(cert) {
-    if (!window.confirm(`Revoke the earned certificate (${cert.certificate_id})? The student will lose it.`)) return;
-    await supabase.from('certificates').delete().eq('id', cert.id);
-    openCertManager(certCourse);
-  }
-
-  async function fetchModules(courseId) {
-    const { data } = await supabase.from('course_modules')
-      .select('*, module_tasks(count)')
-      .eq('course_id', courseId)
-      .order('module_order');
+  const fetchModules = useCallback(async (id) => {
+    setModulesLoading(true);
+    const { data, error } = await supabase
+      .from("course_modules")
+      .select("*, module_tasks(count)")
+      .eq("course_id", id)
+      .order("module_order");
+    if (error) toast("Could not load modules: " + error.message, "error");
     setModules(data || []);
-  }
+    setModulesLoading(false);
+  }, [toast]);
 
-  async function fetchTasks(moduleId) {
-    const { data } = await supabase.from('module_tasks')
-      .select('*, tasks(*)')
-      .eq('module_id', moduleId)
-      .order('task_order');
+  const fetchTasks = useCallback(async (id) => {
+    setTasksLoading(true);
+    const { data, error } = await supabase
+      .from("module_tasks")
+      .select("*, tasks(*)")
+      .eq("module_id", id)
+      .order("task_order");
+    if (error) toast("Could not load tasks: " + error.message, "error");
     setTasks(data || []);
-  }
+    setTasksLoading(false);
+  }, [toast]);
 
-  async function toggleModuleFree(mod) {
-    setToggling(mod.id);
-    const newFree = !mod.is_free;
-    await supabase.from('course_modules').update({ is_free: newFree }).eq('id', mod.id);
-    setModules(prev => prev.map(m => m.id === mod.id ? { ...m, is_free: newFree } : m));
-    setToggling(null);
-  }
+  useEffect(() => { fetchCourses(); }, [fetchCourses]);
+  useEffect(() => {
+    if (courseId) fetchModules(courseId);
+    else setModules([]);
+  }, [courseId, fetchModules]);
+  useEffect(() => {
+    if (moduleId) fetchTasks(moduleId);
+    else setTasks([]);
+  }, [moduleId, fetchTasks]);
 
-  async function toggleAllFree(courseId, makeFree) {
-    setToggling('all');
-    await supabase.from('course_modules').update({ is_free: makeFree }).eq('course_id', courseId);
-    setModules(prev => prev.map(m => ({ ...m, is_free: makeFree })));
-    setToggling(null);
-  }
+  // ── Course switches ────────────────────────────────────────────────────────
 
-  function openModal(type, item = null) {
-    setShowModal(type);
-    setEditingItem(item);
-    if (type === 'course') {
-      setForm(item ? { title: item.title, description: item.description || '', is_free: item.is_free } : { title: '', description: '', is_free: false });
-    } else if (type === 'module') {
-      setForm(item ? { title: item.title, module_type: item.module_type, description: item.description || '', module_order: item.module_order, points_value: item.points_value, is_free: item.is_free } : { title: '', module_type: 'classwork', description: '', module_order: modules.length, points_value: 100, is_free: false });
-    } else if (type === 'task') {
-      // Edit is opened with a module_tasks row (task data nested under .tasks)
-      const t = item?.tasks || item;
-      if (t && (t.title || t.prompt)) {
-        setForm({ title: t.title || '', prompt: t.prompt || '', language: t.language || 'python', starter_code: t.starter_code || '', expected_output: t.expected_output || '', points_value: t.points_value ?? 10 });
-      } else {
-        setForm({ title: '', prompt: '', language: 'python', starter_code: '', expected_output: '', points_value: 10 });
-      }
+  async function patchCourse(c, patch, okText) {
+    setBusy(c.id);
+    const { data, error } = await supabase.from("courses").update(patch).eq("id", c.id).select("id");
+    setBusy(null);
+    if (error || !data?.length) {
+      toast(error ? "Could not save: " + error.message : NOT_SAVED, "error");
+      return false;
     }
+    setCourses((prev) => prev.map((x) => (x.id === c.id ? { ...x, ...patch } : x)));
+    if (okText) toast(okText);
+    return true;
   }
 
-  function closeModal() { setShowModal(null); setEditingItem(null); setForm({}); }
+  const setCourseFree = (c, on) =>
+    patchCourse(c, { is_free: on }, on ? `"${c.title}" is now free for everyone` : `"${c.title}" now needs a subscription`);
+  const setCourseCert = (c, on) =>
+    patchCourse(c, { certificate_enabled: on }, on ? "Certificates turned on" : "Certificates turned off");
 
-  async function saveCourse() {
-    if (!form.title) return;
-    const data = { title: form.title, description: form.description, is_free: form.is_free || false };
-    if (editingItem) {
-      await supabase.from('courses').update(data).eq('id', editingItem.id);
-    } else {
-      await supabase.from('courses').insert(data);
+  // ── Module switches ────────────────────────────────────────────────────────
+
+  async function setModuleFree(m, on) {
+    setBusy(m.id);
+    const { data, error } = await supabase.from("course_modules").update({ is_free: on }).eq("id", m.id).select("id");
+    setBusy(null);
+    if (error || !data?.length) {
+      toast(error ? "Could not save: " + error.message : NOT_SAVED, "error");
+      return;
     }
-    closeModal(); fetchCourses();
+    setModules((prev) => prev.map((x) => (x.id === m.id ? { ...x, is_free: on } : x)));
   }
 
-  async function saveModule() {
-    if (!form.title) return;
-    const data = {
-      title: form.title,
-      module_type: form.module_type,
-      description: form.description || '',
-      module_order: parseInt(form.module_order),
-      points_value: parseInt(form.points_value),
-      is_free: form.is_free || false,
-      course_id: selectedCourse.id
+  async function setAllModulesFree(on) {
+    setBusy("all");
+    const { error } = await supabase.from("course_modules").update({ is_free: on }).eq("course_id", course.id);
+    setBusy(null);
+    if (error) return "Could not save: " + error.message;
+    await fetchModules(course.id);
+    toast(on ? "All modules are now free" : "All modules now need a subscription");
+    return null;
+  }
+
+  // ── Saving (each returns an error message, or null on success) ─────────────
+
+  async function saveCourse(values, editing) {
+    const row = { title: values.title.trim(), description: values.description.trim(), is_free: values.is_free };
+    const q = editing
+      ? supabase.from("courses").update(row).eq("id", editing.id).select("id")
+      : supabase.from("courses").insert(row).select("id");
+    const { data, error } = await q;
+    if (error) return error.message;
+    if (!data?.length) return NOT_SAVED;
+    await fetchCourses();
+    toast(editing ? "Course saved" : "Course created");
+    if (!editing) go({ course: data[0].id });
+    return null;
+  }
+
+  async function saveModule(values, editing) {
+    const row = {
+      title: values.title.trim(),
+      module_type: values.module_type,
+      description: values.description.trim(),
+      module_order: parseInt(values.module_order, 10) || 0,
+      points_value: parseInt(values.points_value, 10) || 0,
+      is_free: values.is_free,
+      course_id: course.id,
     };
-    if (editingItem) {
-      await supabase.from('course_modules').update(data).eq('id', editingItem.id);
-    } else {
-      await supabase.from('course_modules').insert(data);
-    }
-    closeModal(); fetchModules(selectedCourse.id);
+    const q = editing
+      ? supabase.from("course_modules").update(row).eq("id", editing.id).select("id")
+      : supabase.from("course_modules").insert(row).select("id");
+    const { data, error } = await q;
+    if (error) return error.message;
+    if (!data?.length) return NOT_SAVED;
+    await Promise.all([fetchModules(course.id), fetchCourses()]);
+    toast(editing ? "Module saved" : "Module created");
+    return null;
   }
 
   // First level of a course (lowest level_number); creates "Level 1" if the
   // course has none yet (courses created from this page start without levels).
-  async function getOrCreateCourseLevel(courseId) {
+  async function getOrCreateCourseLevel(id) {
     const { data: existing, error: readErr } = await supabase
-      .from('levels')
-      .select('id')
-      .eq('course_id', courseId)
-      .order('level_number', { ascending: true })
+      .from("levels")
+      .select("id")
+      .eq("course_id", id)
+      .order("level_number", { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (readErr) { alert('Failed to look up course level: ' + readErr.message); return null; }
-    if (existing) return existing.id;
+    if (readErr) return { error: "Could not look up the course level: " + readErr.message };
+    if (existing) return { id: existing.id };
     const { data: created, error: createErr } = await supabase
-      .from('levels')
-      .insert({ course_id: courseId, level_number: 1, title: 'Level 1' })
-      .select('id')
+      .from("levels")
+      .insert({ course_id: id, level_number: 1, title: "Level 1" })
+      .select("id")
       .single();
-    if (createErr || !created) { alert('Failed to create a level for this course: ' + (createErr?.message || 'no row returned')); return null; }
-    return created.id;
+    if (createErr || !created) return { error: "Could not create a level for this course: " + (createErr?.message || "no row returned") };
+    return { id: created.id };
   }
 
-  async function saveTask() {
-    if (!form.title || !form.prompt) return;
-    // Save the task itself
-    const taskData = { title: form.title, prompt: form.prompt, language: form.language, starter_code: form.starter_code, expected_output: form.expected_output || null, points_value: parseInt(form.points_value) };
-    let taskId;
-    if (editingItem) {
-      const { error } = await supabase.from('tasks').update(taskData).eq('id', editingItem.task_id || editingItem.id);
-      if (error) { alert('Failed to save task: ' + error.message); return; }
-      taskId = editingItem.task_id || editingItem.id;
+  async function saveTask(values, editing) {
+    const taskData = {
+      title: values.title.trim(),
+      prompt: values.prompt,
+      language: values.language,
+      starter_code: values.starter_code,
+      expected_output: values.expected_output.trim() ? values.expected_output : null,
+      points_value: parseInt(values.points_value, 10) || 0,
+    };
+    if (editing) {
+      const id = editing.task_id || editing.id;
+      const { data, error } = await supabase.from("tasks").update(taskData).eq("id", id).select("id");
+      if (error) return error.message;
+      if (!data?.length) return NOT_SAVED;
     } else {
       // tasks.level_id is NOT NULL, and completion/certificates/rosters resolve a
-      // task's course through its level — so attach it to a level of this course.
-      const levelId = await getOrCreateCourseLevel(selectedCourse.id);
-      if (!levelId) return;
+      // task's course through its level, so attach it to a level of this course.
+      const level = await getOrCreateCourseLevel(course.id);
+      if (level.error) return level.error;
       const { data: newTask, error } = await supabase
-        .from('tasks')
-        .insert({ ...taskData, level_id: levelId })
-        .select()
+        .from("tasks")
+        .insert({ ...taskData, level_id: level.id })
+        .select("id")
         .single();
-      if (error || !newTask) { alert('Failed to create task: ' + (error?.message || 'no row returned')); return; }
-      taskId = newTask.id;
-      // Link to module
-      const { error: linkErr } = await supabase.from('module_tasks').insert({ module_id: selectedModule.id, task_id: taskId, task_order: tasks.length });
-      if (linkErr) { alert('Task created but could not be linked to the module: ' + linkErr.message); return; }
+      if (error || !newTask) return "Could not create the task: " + (error?.message || "no row returned");
+      const { error: linkErr } = await supabase
+        .from("module_tasks")
+        .insert({ module_id: mod.id, task_id: newTask.id, task_order: tasks.length });
+      if (linkErr) return "The task was created but could not be added to this module: " + linkErr.message;
     }
-    closeModal(); fetchTasks(selectedModule.id);
+    await Promise.all([fetchTasks(mod.id), fetchModules(course.id)]);
+    toast(editing ? "Task saved" : "Task added");
+    return null;
   }
 
-  async function deleteItem(table, id, refreshFn) {
-    if (!confirm('Are you sure?')) return;
-    await supabase.from(table).delete().eq('id', id);
-    refreshFn();
+  async function deleteRow(table, id) {
+    const { data, error } = await supabase.from(table).delete().eq("id", id).select("id");
+    if (error) return error.message;
+    if (!data?.length) return "Nothing was deleted. Your account may not have permission to delete this.";
+    return null;
   }
 
-  function handleSignOut() { signOut(); window.location.href = '/login'; }
+  // ── Confirm dialogs ────────────────────────────────────────────────────────
 
-  if (loading) return <div style={S.page}><div style={S.loading}>Loading...</div></div>;
+  const confirmDeleteCourse = (c) =>
+    setDialog({
+      type: "confirm",
+      title: "Delete course?",
+      body: (
+        <>
+          <p><strong>{c.title}</strong> and its modules will be deleted. Enrolled students lose access to it.</p>
+          <p className="adm-help">This can't be undone.</p>
+        </>
+      ),
+      confirmLabel: "Delete course",
+      onConfirm: async () => {
+        const err = await deleteRow("courses", c.id);
+        if (err) return err;
+        go({});
+        await fetchCourses();
+        toast("Course deleted");
+        return null;
+      },
+    });
+
+  const confirmDeleteModule = (m) =>
+    setDialog({
+      type: "confirm",
+      title: "Delete module?",
+      body: (
+        <>
+          <p><strong>{m.title}</strong> will be removed from this course, along with its task list.</p>
+          <p className="adm-help">This can't be undone.</p>
+        </>
+      ),
+      confirmLabel: "Delete module",
+      onConfirm: async () => {
+        const err = await deleteRow("course_modules", m.id);
+        if (err) return err;
+        if (moduleId === m.id) go({ course: course.id });
+        await Promise.all([fetchModules(course.id), fetchCourses()]);
+        toast("Module deleted");
+        return null;
+      },
+    });
+
+  const confirmRemoveTask = (mt) =>
+    setDialog({
+      type: "confirm",
+      title: "Remove task from module?",
+      body: (
+        <p>
+          <strong>{mt.tasks?.title || "This task"}</strong> will no longer appear in this module. The task
+          itself and students' past submissions are kept.
+        </p>
+      ),
+      confirmLabel: "Remove task",
+      onConfirm: async () => {
+        const err = await deleteRow("module_tasks", mt.id);
+        if (err) return err;
+        await Promise.all([fetchTasks(mod.id), fetchModules(course.id)]);
+        toast("Task removed from module");
+        return null;
+      },
+    });
+
+  const confirmAllFree = (on) =>
+    setDialog({
+      type: "confirm",
+      title: on ? "Make every module free?" : "Make every module paid?",
+      body: on ? (
+        <p>All {modules.length} modules in <strong>{course.title}</strong> will open to every student, with no subscription.</p>
+      ) : (
+        <p>All {modules.length} modules in <strong>{course.title}</strong> will need a subscription. Students without one lose access.</p>
+      ),
+      confirmLabel: on ? "Make all free" : "Make all paid",
+      danger: !on,
+      onConfirm: () => setAllModulesFree(on),
+    });
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  let view;
+  if (loading) view = <LoadingView />;
+  else if (loadError)
+    view = (
+      <>
+        <PageHeader title="Courses" />
+        <div className="adm-notice adm-notice-danger">Could not load courses: {loadError}</div>
+      </>
+    );
+  else if (courseId && !course)
+    view = (
+      <EmptyState title="Course not found" action={<Button onClick={() => go({})}>Back to courses</Button>}>
+        It may have been deleted.
+      </EmptyState>
+    );
+  else if (course && moduleId && !mod && !modulesLoading)
+    view = (
+      <EmptyState title="Module not found" action={<Button onClick={() => go({ course: course.id })}>Back to {course.title}</Button>}>
+        It may have been deleted.
+      </EmptyState>
+    );
+  else if (course && moduleId)
+    view = mod ? (
+      <ModuleView
+        course={course}
+        mod={mod}
+        tasks={tasks}
+        loading={tasksLoading}
+        onEditModule={() => setDialog({ type: "module", item: mod })}
+        onNewTask={() => setDialog({ type: "task" })}
+        onEditTask={(mt) => setDialog({ type: "task", item: mt })}
+        onRemoveTask={confirmRemoveTask}
+      />
+    ) : (
+      <LoadingView />
+    );
+  else if (course)
+    view = (
+      <CourseView
+        course={course}
+        modules={modules}
+        loading={modulesLoading}
+        busy={busy}
+        onFree={(on) => setCourseFree(course, on)}
+        onCert={(on) => setCourseCert(course, on)}
+        onEdit={() => setDialog({ type: "course", item: course })}
+        onDelete={() => confirmDeleteCourse(course)}
+        onTeachers={() => setDialog({ type: "teachers" })}
+        onCerts={() => setDialog({ type: "certs" })}
+        onNewModule={() => setDialog({ type: "module" })}
+        onOpenModule={(m) => go({ course: course.id, module: m.id })}
+        onEditModule={(m) => setDialog({ type: "module", item: m })}
+        onDeleteModule={confirmDeleteModule}
+        onModuleFree={setModuleFree}
+        onAllFree={confirmAllFree}
+      />
+    );
+  else
+    view = (
+      <CourseList
+        courses={courses}
+        query={query}
+        setQuery={setQuery}
+        busy={busy}
+        onOpen={(c) => go({ course: c.id })}
+        onNew={() => setDialog({ type: "course" })}
+        onFree={setCourseFree}
+        onCert={setCourseCert}
+      />
+    );
 
   return (
-    <div className="admin-page" style={S.page}>
+    <div className="crs">
+      {view}
 
-      <main style={S.main}>
-        <div style={S.header}>
-          <div>
-            <h1 style={S.title}>Course Management</h1>
-            <p style={{ fontSize: 14, color: t.txtDim, marginTop: 4 }}>Create and manage courses, levels, and tasks</p>
-          </div>
-          <button onClick={() => openModal('course')} style={S.btn}>+ New Course</button>
-        </div>
-
-        {/* Courses List */}
-        {!selectedCourse && (
-          <div>
-            {courses.length === 0 ? (
-              <div style={S.empty}>No courses yet. Click "+ New Course" to create one.</div>
-            ) : (
-              courses.map(course => (
-                <div key={course.id} style={S.card}>
-                  <div style={S.cardHeader}>
-                    <div>
-                      <div style={S.cardTitle}>{course.title}</div>
-                      <div style={S.cardDesc}>{course.description}</div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      {/* COURSE-LEVEL FREE/PAID TOGGLE */}
-                      <button
-                        onClick={() => toggleCourseFree(course)}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: 6,
-                          padding: '6px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
-                          cursor: 'pointer', border: 'none',
-                          background: course.is_free ? 'rgba(74,222,128,0.18)' : 'rgba(249,115,22,0.18)',
-                          color: course.is_free ? t.success : t.accentLink,
-                          transition: 'all 0.2s',
-                        }}
-                      >
-                        {course.is_free ? '🆓 Free Course' : '💳 Paid Course'}
-                      </button>
-                      {/* CERTIFICATE ON/OFF TOGGLE */}
-                      <button
-                        onClick={() => toggleCourseCertificate(course)}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: 6,
-                          padding: '6px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
-                          cursor: 'pointer', border: 'none',
-                          background: course.certificate_enabled === false ? 'rgba(148,163,184,0.15)' : 'rgba(168,85,247,0.18)',
-                          color: course.certificate_enabled === false ? '#94A3B8' : '#C084FC',
-                          transition: 'all 0.2s',
-                        }}
-                      >
-                        {course.certificate_enabled === false ? 'Certificates OFF' : 'Certificate ON'}
-                      </button>
-                      <button onClick={() => openCertManager(course)} style={{ ...S.btnSmall, background: 'rgba(250,204,21,0.12)', color: t.warn }}>Certs</button>
-                      <button onClick={() => openTeacherManager(course)} style={{ ...S.btnSmall, background: 'rgba(34,211,238,0.12)', color: t.info }}>Teachers</button>
-                      <button onClick={() => { setSelectedCourse(course); fetchModules(course.id); }} style={{ ...S.btnSmall, background: 'rgba(62,207,142,0.12)', color: '#3ECF8E' }}>Open →</button>
-                      <button onClick={() => openModal('course', course)} style={{ ...S.btnSmall, background: 'rgba(56,189,248,0.12)', color: t.info }}>Edit</button>
-                      <button onClick={() => deleteItem('courses', course.id, fetchCourses)} style={{ ...S.btnSmall, background: 'rgba(239,68,68,0.12)', color: t.danger }}>Delete</button>
-                    </div>
-                  </div>
-                  <div style={S.cardMeta}>
-                    <span style={S.badge}>{course.course_modules?.[0]?.count || 0} modules</span>
-                    <span style={{ ...S.badgeBlue }}>👥 {course.course_enrollments?.[0]?.count || 0} enrolled</span>
-                    {course.is_free && (
-                      <span style={{ fontSize: 12, fontWeight: 600, padding: '4px 12px', borderRadius: 8, background: 'rgba(74,222,128,0.12)', color: t.success }}>Free</span>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Certificate Manager */}
-        {certCourse && (
-          <div>
-            <div style={{ marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <button onClick={() => setCertCourse(null)} style={S.btnGhost}>← Back to Courses</button>
-                <span style={{ marginLeft: 16, fontSize: 18, fontWeight: 700, color: t.txt, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="award" size={17} /> Certificates — {certCourse.title}</span>
-              </div>
-              <button
-                onClick={() => toggleCourseCertificate(certCourse)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 700,
-                  cursor: 'pointer', border: 'none',
-                  background: certCourse.certificate_enabled === false ? 'rgba(148,163,184,0.15)' : 'rgba(168,85,247,0.18)',
-                  color: certCourse.certificate_enabled === false ? '#94A3B8' : '#C084FC',
-                }}
-              >
-                {certCourse.certificate_enabled === false ? 'Certificates OFF' : 'Certificates ON'}
-              </button>
-            </div>
-            <div style={{ fontSize: 13, color: t.txtDim, marginBottom: 16 }}>
-              When certificates are ON, every student who completes all tasks automatically earns the certificate.
-              Blocking a student prevents their certificate and shows them your message instead.
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, flexWrap: 'wrap', padding: '12px 14px', background: t.card, border: `1px solid ${t.border}`, borderRadius: 10 }}>
-              <span style={{ fontSize: 13, fontWeight: 600, color: t.txt }}>Certificate price (৳):</span>
-              <input
-                type="number" min="0" step="1"
-                value={certCourse.certificate_price ?? 0}
-                onChange={(e) => setCertCourse(c => ({ ...c, certificate_price: e.target.value }))}
-                style={{ width: 110, padding: '7px 10px', borderRadius: 8, border: `1px solid ${t.border}`, background: t.bg, color: t.txt, fontSize: 13 }}
-              />
-              <button onClick={saveCertPrice} style={{ ...S.btnSmall, background: 'rgba(74,222,128,0.12)', color: t.success }}>Save price</button>
-              <span style={{ fontSize: 12, color: t.txtDim }}>
-                {Number(certCourse.certificate_price || 0) > 0
-                  ? 'Paid — students complete the course free, then pay once to unlock the certificate.'
-                  : 'Free — certificate is awarded automatically on completion.'}
-              </span>
-            </div>
-            {certLoading ? (
-              <div style={S.loading}>Loading students...</div>
-            ) : certStudents.length === 0 ? (
-              <div style={S.empty}>No students enrolled in this course yet.</div>
-            ) : (
-              certStudents.map(st => (
-                <div key={st.user_id} style={{ ...S.card, padding: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-                    <div>
-                      <div style={{ fontSize: 15, fontWeight: 600, color: t.txt }}>{st.name}</div>
-                      <div style={{ fontSize: 12, color: t.txtDim, marginTop: 2 }}>
-                        {st.cert ? `Certificate earned ${new Date(st.cert.earned_at).toLocaleDateString()} (${st.cert.certificate_id})`
-                          : st.block ? `Blocked — "${st.block.reason}"`
-                          : '⏳ Course not completed yet'}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      {st.block ? (
-                        <button onClick={() => unblockStudentCertificate(st.user_id)} style={{ ...S.btnSmall, background: 'rgba(74,222,128,0.12)', color: t.success }}>Unblock</button>
-                      ) : (
-                        <button onClick={() => blockStudentCertificate(st.user_id, st.name)} style={{ ...S.btnSmall, background: 'rgba(239,68,68,0.12)', color: t.danger }}>Block</button>
-                      )}
-                      {st.cert && (
-                        <button onClick={() => revokeCertificate(st.cert)} style={{ ...S.btnSmall, background: 'rgba(250,204,21,0.12)', color: '#FACC15' }}>Revoke</button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Teacher Assignment (roster-based access) */}
-        {teachCourse && (
-          <div>
-            <div style={{ marginBottom: 20, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <button onClick={() => setTeachCourse(null)} style={S.btnGhost}>← Back to Courses</button>
-                <span style={{ marginLeft: 16, fontSize: 18, fontWeight: 700, color: t.txt, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="users" size={17} /> Teachers — {teachCourse.title}</span>
-              </div>
-            </div>
-            <div style={{ fontSize: 13, color: t.txtDim, marginBottom: 16 }}>
-              Assigned teachers only see the submissions, points, and progress of students in
-              this course. Admins always keep full access.
-            </div>
-            <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-              <select
-                value={teachPick}
-                onChange={e => setTeachPick(e.target.value)}
-                style={{ background: t.card, border: `1px solid ${t.borderLight}`, borderRadius: 8, padding: '9px 12px', fontSize: 13, color: t.txt, minWidth: 240 }}
-              >
-                <option value="">{teachCandidates.length ? 'Select a teacher…' : 'No more teachers available'}</option>
-                {teachCandidates.map(tc => (
-                  <option key={tc.id} value={tc.id}>{tc.full_name || tc.email}</option>
-                ))}
-              </select>
-              <button
-                onClick={assignTeacher}
-                disabled={!teachPick}
-                style={{ ...S.btnSmall, background: 'rgba(34,211,238,0.15)', color: '#22D3EE', opacity: teachPick ? 1 : 0.5, padding: '9px 18px' }}
-              >
-                + Assign
-              </button>
-            </div>
-            {teachLoading ? (
-              <div style={S.loading}>Loading teachers...</div>
-            ) : teachAssigned.length === 0 ? (
-              <div style={S.empty}>No teachers assigned yet. A teacher can only see this course's students after being assigned here.</div>
-            ) : (
-              teachAssigned.map(row => (
-                <div key={row.id} style={{ ...S.card, padding: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-                    <div>
-                      <div style={{ fontSize: 15, fontWeight: 600, color: t.txt }}>{row.full_name || 'Teacher'}</div>
-                      <div style={{ fontSize: 12, color: t.txtDim, marginTop: 2 }}>{row.email}</div>
-                    </div>
-                    <button onClick={() => unassignTeacher(row.id)} style={{ ...S.btnSmall, background: 'rgba(239,68,68,0.12)', color: t.danger }}>Remove</button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Modules within Course */}
-        {selectedCourse && !selectedModule && (
-          <div>
-            <div style={{ marginBottom: 20 }}>
-              <button onClick={() => { setSelectedCourse(null); setModules([]); }} style={S.btnGhost}>← Back to Courses</button>
-              <span style={{ marginLeft: 16, fontSize: 18, fontWeight: 700, color: t.txt }}>{selectedCourse.title}</span>
-            </div>
-
-            {/* Free/Paid bulk controls */}
-            {modules.length > 0 && (
-              <div style={{ display: 'flex', gap: 12, marginBottom: 20, alignItems: 'center' }}>
-                <span style={{ fontSize: 13, color: t.txtDim }}>Quick Actions:</span>
-                <button
-                  onClick={() => toggleAllFree(selectedCourse.id, true)}
-                  disabled={toggling === 'all'}
-                  style={{ ...S.btnSmall, background: 'rgba(74,222,128,0.12)', color: t.success, fontSize: 12, padding: '6px 14px', opacity: toggling === 'all' ? 0.5 : 1 }}
-                >
-                  🆓 Make All Free
-                </button>
-                <button
-                  onClick={() => toggleAllFree(selectedCourse.id, false)}
-                  disabled={toggling === 'all'}
-                  style={{ ...S.btnSmall, background: 'rgba(249,115,22,0.12)', color: t.accentLink, fontSize: 12, padding: '6px 14px', opacity: toggling === 'all' ? 0.5 : 1 }}
-                >
-                  Lock All (Paid)
-                </button>
-                <span style={{ fontSize: 12, color: t.txtDim }}>
-                  {modules.filter(m => m.is_free).length} free / {modules.filter(m => !m.is_free).length} paid
-                </span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
-              <button onClick={() => openModal('module')} style={S.btn}>+ New Module</button>
-            </div>
-            {modules.length === 0 ? (
-              <div style={S.empty}>No modules yet. Click "+ New Module" to add one.</div>
-            ) : (
-              modules.map(mod => (
-                <div key={mod.id} style={{ ...S.card, borderColor: mod.is_free ? 'rgba(74,222,128,0.2)' : 'rgba(249,115,22,0.15)' }}>
-                  <div style={S.cardHeader}>
-                    <div>
-                      <div style={S.cardTitle}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name={MODULE_ICONS[mod.module_type] || 'book'} size={15} /> {mod.title}</span>
-                      </div>
-                      <div style={S.cardMeta}>
-                        <span style={S.badge}>{mod.module_type}</span>
-                        <span style={S.badgeBlue}>+{mod.points_value} pts</span>
-                        <span style={{ fontSize: 12, color: t.txtDim }}>Order: {mod.module_order}</span>
-                        <span style={{ fontSize: 12, color: t.txtDim }}>{mod.module_tasks?.[0]?.count || 0} tasks</span>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      {/* FREE / PAID TOGGLE */}
-                      <button
-                        onClick={() => toggleModuleFree(mod)}
-                        disabled={toggling === mod.id}
-                        style={{
-                          display: 'flex', alignItems: 'center', gap: 6,
-                          padding: '6px 14px', borderRadius: 8, fontSize: 12, fontWeight: 700,
-                          cursor: toggling === mod.id ? 'wait' : 'pointer',
-                          border: 'none',
-                          background: mod.is_free ? 'rgba(74,222,128,0.18)' : 'rgba(249,115,22,0.18)',
-                          color: mod.is_free ? t.success : t.accentLink,
-                          transition: 'all 0.2s',
-                          opacity: toggling === mod.id ? 0.6 : 1,
-                        }}
-                      >
-                        {mod.is_free ? '🆓 Free' : '💳 Paid'}
-                      </button>
-                      <button onClick={() => { setSelectedModule(mod); fetchTasks(mod.id); }} style={{ ...S.btnSmall, background: 'rgba(62,207,142,0.12)', color: '#3ECF8E' }}>Tasks →</button>
-                      <button onClick={() => openModal('module', mod)} style={{ ...S.btnSmall, background: 'rgba(56,189,248,0.12)', color: t.info }}>Edit</button>
-                      <button onClick={() => deleteItem('course_modules', mod.id, () => fetchModules(selectedCourse.id))} style={{ ...S.btnSmall, background: 'rgba(239,68,68,0.12)', color: t.danger }}>Delete</button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-
-        {/* Tasks within Module */}
-        {selectedModule && (
-          <div>
-            <div style={{ marginBottom: 20 }}>
-              <button onClick={() => { setSelectedModule(null); setTasks([]); }} style={S.btnGhost}>← Back to Modules</button>
-              <span style={{ marginLeft: 16, fontSize: 18, fontWeight: 700, color: t.txt, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Icon name={MODULE_ICONS[selectedModule.module_type] || 'book'} size={17} /> {selectedModule.title}
-              </span>
-              <span style={{ marginLeft: 12, fontSize: 12, padding: '4px 10px', borderRadius: 100, background: selectedModule.is_free ? 'rgba(74,222,128,0.18)' : 'rgba(249,115,22,0.18)', color: selectedModule.is_free ? t.success : t.accentLink, fontWeight: 700 }}>
-                {selectedModule.is_free ? '🆓 Free' : '💳 Paid'}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
-              <button onClick={() => openModal('task')} style={S.btn}>+ New Task</button>
-            </div>
-            {tasks.length === 0 ? (
-              <div style={S.empty}>No tasks yet. Click "+ New Task" to add one.</div>
-            ) : (
-              tasks.map(mt => (
-                <div key={mt.id} style={S.card}>
-                  <div style={S.cardHeader}>
-                    <div>
-                      <div style={S.cardTitle}>{mt.tasks?.title || 'Untitled Task'}</div>
-                      <div style={S.cardMeta}>
-                        <span style={S.badge}>{mt.tasks?.language || '?'}</span>
-                        <span style={S.badgeBlue}>+{mt.tasks?.points_value || 0} pts</span>
-                        <span style={{ fontSize: 12, color: t.txtDim }}>Order: {mt.task_order}</span>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button onClick={() => openModal('task', mt)} style={{ ...S.btnSmall, background: 'rgba(56,189,248,0.12)', color: t.info }}>Edit</button>
-                      <button onClick={() => deleteItem('module_tasks', mt.id, () => fetchTasks(selectedModule.id))} style={{ ...S.btnSmall, background: 'rgba(239,68,68,0.12)', color: t.danger }}>Delete</button>
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 13, color: t.txtDim, marginTop: 8, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{(mt.tasks?.prompt || '').slice(0, 200)}{(mt.tasks?.prompt || '').length > 200 ? '...' : ''}</div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
-      </main>
-
-      {/* Course Modal */}
-      {showModal === 'course' && (
-        <div style={S.modalOverlay} onClick={closeModal}>
-          <div style={S.modal} onClick={e => e.stopPropagation()}>
-            <h2 style={S.modalTitle}>{editingItem ? 'Edit Course' : 'New Course'}</h2>
-            <label style={S.label}>Title</label>
-            <input style={S.input} value={form.title || ''} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Python Fundamentals" />
-            <label style={S.label}>Description</label>
-            <textarea style={S.textarea} value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="What will students learn?" />
-            <label style={{ ...S.label, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input type="checkbox" checked={form.is_free || false} onChange={e => setForm({ ...form, is_free: e.target.checked })} />
-              🆓 Entire course free for all students (marketing / full session)
-            </label>
-            <div style={S.modalActions}>
-              <button onClick={closeModal} style={S.btnGhost}>Cancel</button>
-              <button onClick={saveCourse} style={S.btn}>{editingItem ? 'Save' : 'Create'}</button>
-            </div>
-          </div>
-        </div>
+      {dialog?.type === "course" && <CourseDialog item={dialog.item} onClose={closeDialog} onSave={saveCourse} />}
+      {dialog?.type === "module" && (
+        <ModuleDialog item={dialog.item} nextOrder={modules.length} onClose={closeDialog} onSave={saveModule} />
       )}
-
-      {/* Module Modal */}
-      {showModal === 'module' && (
-        <div style={S.modalOverlay} onClick={closeModal}>
-          <div style={S.modal} onClick={e => e.stopPropagation()}>
-            <h2 style={S.modalTitle}>{editingItem ? 'Edit Module' : 'New Module'}</h2>
-            <label style={S.label}>Title</label>
-            <input style={S.input} value={form.title || ''} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Hello World" />
-            <label style={S.label}>Type</label>
-            <select style={S.select} value={form.module_type || 'classwork'} onChange={e => setForm({ ...form, module_type: e.target.value })}>
-              {MODULE_TYPES.map(ty => <option key={ty} value={ty}>{ty}</option>)}
-            </select>
-            <label style={S.label}>Description</label>
-            <textarea style={S.textarea} value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="What does this module cover?" />
-            <label style={S.label}>Module Order</label>
-            <input style={S.input} type="number" value={form.module_order ?? ''} onChange={e => setForm({ ...form, module_order: e.target.value })} />
-            <label style={S.label}>Points Value</label>
-            <input style={S.input} type="number" value={form.points_value || ''} onChange={e => setForm({ ...form, points_value: e.target.value })} />
-            <label style={{ ...S.label, display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-              <input type="checkbox" checked={form.is_free || false} onChange={e => setForm({ ...form, is_free: e.target.checked })} />
-              🆓 Free for all students (no subscription required)
-            </label>
-            <div style={S.modalActions}>
-              <button onClick={closeModal} style={S.btnGhost}>Cancel</button>
-              <button onClick={saveModule} style={S.btn}>{editingItem ? 'Save' : 'Create'}</button>
-            </div>
-          </div>
-        </div>
+      {dialog?.type === "task" && <TaskDialog item={dialog.item} onClose={closeDialog} onSave={saveTask} />}
+      {dialog?.type === "teachers" && course && (
+        <TeachersDialog course={course} adminId={profile?.id} onClose={closeDialog} toast={toast} />
       )}
-
-      {/* Task Modal */}
-      {showModal === 'task' && (
-        <div style={S.modalOverlay} onClick={closeModal}>
-          <div style={{ ...S.modal, maxWidth: 600 }} onClick={e => e.stopPropagation()}>
-            <h2 style={S.modalTitle}>{editingItem ? 'Edit Task' : 'New Task'}</h2>
-            <label style={S.label}>Title</label>
-            <input style={S.input} value={form.title || ''} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="e.g. Print Hello World" />
-            <label style={S.label}>Language</label>
-            <select style={S.select} value={form.language || 'python'} onChange={e => setForm({ ...form, language: e.target.value })}>
-              {LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}
-            </select>
-            <label style={S.label}>Prompt (instructions for student)</label>
-            <textarea style={{ ...S.textarea, minHeight: 100 }} value={form.prompt || ''} onChange={e => setForm({ ...form, prompt: e.target.value })} placeholder="What should the student build?" />
-            <label style={S.label}>Starter Code</label>
-            <textarea style={{ ...S.textarea, minHeight: 100, fontFamily: "'JetBrains Mono',monospace", fontSize: 13 }} value={form.starter_code || ''} onChange={e => setForm({ ...form, starter_code: e.target.value })} placeholder="# Write starter code here" />
-            <label style={S.label}>Expected Output (for auto-grading, optional)</label>
-            <input style={S.input} value={form.expected_output || ''} onChange={e => setForm({ ...form, expected_output: e.target.value })} placeholder="e.g. Hello, World!" />
-            <label style={S.label}>Points</label>
-            <input style={S.input} type="number" value={form.points_value || ''} onChange={e => setForm({ ...form, points_value: e.target.value })} />
-            <div style={S.modalActions}>
-              <button onClick={closeModal} style={S.btnGhost}>Cancel</button>
-              <button onClick={saveTask} style={S.btn}>{editingItem ? 'Save' : 'Create'}</button>
-            </div>
-          </div>
-        </div>
+      {dialog?.type === "certs" && course && (
+        <CertificatesDialog
+          course={course}
+          busy={busy === course.id}
+          onToggle={(on) => setCourseCert(course, on)}
+          onPriceSaved={(price) => setCourses((prev) => prev.map((x) => (x.id === course.id ? { ...x, certificate_price: price } : x)))}
+          onClose={closeDialog}
+          toast={toast}
+        />
       )}
-
-      <style>{`
-        @media (max-width: 768px) {
-          .admin-page nav { padding: 12px 16px !important; }
-          .admin-page main { padding: 20px 16px !important; }
-          .admin-page .grid { grid-template-columns: 1fr !important; }
-        }
-      `}</style>
+      {dialog?.type === "confirm" && <ConfirmDialog {...dialog} onClose={closeDialog} />}
+      {toastNode}
     </div>
+  );
+}
+
+// ── Views ────────────────────────────────────────────────────────────────────
+
+function LoadingView() {
+  return (
+    <>
+      <Skeleton width={180} height={26} style={{ marginBottom: 24 }} />
+      <div className="adm-table-wrap" style={{ padding: 16 }}>
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} height={36} style={{ marginBottom: i < 3 ? 12 : 0 }} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Crumbs({ items }) {
+  return (
+    <nav className="crs-crumbs" aria-label="Breadcrumb">
+      {items.map((it, i) => (
+        <span key={i} className="crs-crumb">
+          {it.to ? <Link to={it.to}>{it.label}</Link> : <span aria-current="page">{it.label}</span>}
+          {i < items.length - 1 && <Icon name="chevronRight" size={13} />}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+function CourseList({ courses, query, setQuery, busy, onOpen, onNew, onFree, onCert }) {
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return courses;
+    return courses.filter((c) => `${c.title} ${c.description || ""}`.toLowerCase().includes(q));
+  }, [courses, query]);
+
+  return (
+    <>
+      <PageHeader
+        title="Courses"
+        description="Build courses from modules and tasks, and choose what's free and what earns a certificate."
+        actions={<Button variant="primary" onClick={onNew}>New course</Button>}
+      />
+
+      {courses.length === 0 ? (
+        <EmptyState title="No courses yet" action={<Button variant="primary" onClick={onNew}>Create the first course</Button>}>
+          A course holds modules, and each module holds coding tasks.
+        </EmptyState>
+      ) : (
+        <>
+          {courses.length > 5 && (
+            <div className="adm-toolbar">
+              <SearchInput value={query} onChange={setQuery} placeholder="Search courses" label="Search courses" />
+            </div>
+          )}
+          <div className="adm-table-wrap">
+            <table className="adm-table crs-table">
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Modules</th>
+                  <th>Students</th>
+                  <th>Free</th>
+                  <th>Certificate</th>
+                  <th className="adm-cell-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((c) => (
+                  <tr key={c.id}>
+                    <td className="adm-cell-primary">
+                      <button type="button" className="crs-title-btn" onClick={() => onOpen(c)}>
+                        {c.title}
+                      </button>
+                      {c.description && <div className="crs-desc">{c.description}</div>}
+                    </td>
+                    <td data-label="Modules">{count(c.course_modules)}</td>
+                    <td data-label="Students">{count(c.course_enrollments)}</td>
+                    <td data-label="Free">
+                      <Switch
+                        checked={!!c.is_free}
+                        disabled={busy === c.id}
+                        onChange={(on) => onFree(c, on)}
+                        label={`${c.title} is free`}
+                        hideLabel
+                      />
+                    </td>
+                    <td data-label="Certificate">
+                      <Switch
+                        checked={certOn(c)}
+                        disabled={busy === c.id}
+                        onChange={(on) => onCert(c, on)}
+                        label={`${c.title} awards a certificate`}
+                        hideLabel
+                      />
+                    </td>
+                    <td className="adm-cell-right">
+                      <Button onClick={() => onOpen(c)}>Open</Button>
+                    </td>
+                  </tr>
+                ))}
+                {shown.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="adm-cell-muted" style={{ textAlign: "center", padding: 24 }}>
+                      No course matches "{query}".
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function CourseView({
+  course, modules, loading, busy,
+  onFree, onCert, onEdit, onDelete, onTeachers, onCerts,
+  onNewModule, onOpenModule, onEditModule, onDeleteModule, onModuleFree, onAllFree,
+}) {
+  const freeCount = modules.filter((m) => m.is_free).length;
+  const price = Number(course.certificate_price || 0);
+
+  return (
+    <>
+      <Crumbs items={[{ label: "Courses", to: "/admin/courses" }, { label: course.title }]} />
+      <PageHeader
+        title={course.title}
+        description={course.description || undefined}
+        actions={
+          <>
+            <Button onClick={onEdit}>Edit details</Button>
+            <Button variant="danger" onClick={onDelete}>Delete</Button>
+          </>
+        }
+      />
+
+      <div className="crs-settings">
+        <div className="crs-setting">
+          <div className="crs-setting-head">
+            <span className="crs-setting-title">Free course</span>
+            <Switch checked={!!course.is_free} disabled={busy === course.id} onChange={onFree} label="Free course" hideLabel />
+          </div>
+          <p className="crs-setting-text">
+            {course.is_free
+              ? "Every module is open to all students. No subscription needed."
+              : "Only modules marked free are open without a subscription."}
+          </p>
+        </div>
+
+        <div className="crs-setting">
+          <div className="crs-setting-head">
+            <span className="crs-setting-title">Certificate</span>
+            <Switch checked={certOn(course)} disabled={busy === course.id} onChange={onCert} label="Certificate" hideLabel />
+          </div>
+          <p className="crs-setting-text">
+            {!certOn(course)
+              ? "Students don't earn a certificate for this course."
+              : price > 0
+                ? `Earned on completion, then unlocked for ৳${price}.`
+                : "Earned automatically when a student finishes every task."}
+          </p>
+          <button type="button" className="adm-link crs-setting-link" onClick={onCerts}>
+            Manage certificates
+          </button>
+        </div>
+
+        <div className="crs-setting">
+          <div className="crs-setting-head">
+            <span className="crs-setting-title">Teachers</span>
+          </div>
+          <p className="crs-setting-text">Assigned teachers see this course's students, submissions and progress.</p>
+          <button type="button" className="adm-link crs-setting-link" onClick={onTeachers}>
+            Manage teachers
+          </button>
+        </div>
+      </div>
+
+      <Panel
+        title={`Modules${modules.length ? ` (${modules.length})` : ""}`}
+        action={<Button variant="primary" onClick={onNewModule}>New module</Button>}
+        bodyClassName="crs-panel-body"
+      >
+        {loading && modules.length === 0 ? (
+          <div style={{ padding: 16 }}>
+            <Skeleton height={36} style={{ marginBottom: 12 }} />
+            <Skeleton height={36} />
+          </div>
+        ) : modules.length === 0 ? (
+          <EmptyState title="No modules yet" action={<Button variant="primary" onClick={onNewModule}>Add a module</Button>}>
+            Modules are the units of a course: a live class, classwork, homework or a boss challenge.
+          </EmptyState>
+        ) : (
+          <>
+            <div className="crs-bulk">
+              <span>
+                {course.is_free
+                  ? "The whole course is free, so module settings don't apply right now."
+                  : `${freeCount} free, ${modules.length - freeCount} need a subscription`}
+              </span>
+              <span className="crs-bulk-actions">
+                <Button variant="ghost" disabled={busy === "all" || freeCount === modules.length} onClick={() => onAllFree(true)}>
+                  Make all free
+                </Button>
+                <Button variant="ghost" disabled={busy === "all" || freeCount === 0} onClick={() => onAllFree(false)}>
+                  Make all paid
+                </Button>
+              </span>
+            </div>
+            <table className="adm-table crs-table">
+              <thead>
+                <tr>
+                  <th className="crs-col-order">#</th>
+                  <th>Module</th>
+                  <th>Points</th>
+                  <th>Tasks</th>
+                  <th>Free</th>
+                  <th className="adm-cell-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {modules.map((m) => {
+                  const ty = typeOf(m.module_type);
+                  return (
+                    <tr key={m.id}>
+                      <td data-label="Order" className="adm-cell-muted crs-col-order">{m.module_order}</td>
+                      <td className="adm-cell-primary">
+                        <button type="button" className="crs-title-btn" onClick={() => onOpenModule(m)}>
+                          <Icon name={ty.icon} size={15} />
+                          {m.title}
+                        </button>
+                        <div className="crs-desc">{ty.label}</div>
+                      </td>
+                      <td data-label="Points">{m.points_value ?? 0}</td>
+                      <td data-label="Tasks">{count(m.module_tasks)}</td>
+                      <td data-label="Free">
+                        <Switch
+                          checked={!!m.is_free}
+                          disabled={busy === m.id || busy === "all"}
+                          onChange={(on) => onModuleFree(m, on)}
+                          label={`${m.title} is free`}
+                          hideLabel
+                        />
+                      </td>
+                      <td className="adm-cell-right">
+                        <span className="crs-row-actions">
+                          <Button onClick={() => onOpenModule(m)}>Tasks</Button>
+                          <Button variant="ghost" onClick={() => onEditModule(m)}>Edit</Button>
+                          <Button variant="ghost" className="crs-danger-text" onClick={() => onDeleteModule(m)}>Delete</Button>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
+      </Panel>
+    </>
+  );
+}
+
+function ModuleView({ course, mod, tasks, loading, onEditModule, onNewTask, onEditTask, onRemoveTask }) {
+  const ty = typeOf(mod.module_type);
+  return (
+    <>
+      <Crumbs
+        items={[
+          { label: "Courses", to: "/admin/courses" },
+          { label: course.title, to: `/admin/courses?course=${course.id}` },
+          { label: mod.title },
+        ]}
+      />
+      <PageHeader
+        title={mod.title}
+        description={mod.description || undefined}
+        actions={
+          <>
+            <Button onClick={onEditModule}>Edit module</Button>
+            <Button variant="primary" onClick={onNewTask}>New task</Button>
+          </>
+        }
+      />
+      <div className="crs-meta">
+        <Badge tone="neutral">
+          <Icon name={ty.icon} size={12} /> {ty.label}
+        </Badge>
+        <Badge tone="info">{mod.points_value ?? 0} points</Badge>
+        {course.is_free || mod.is_free ? <Badge tone="success">Free</Badge> : <Badge tone="warn">Subscription</Badge>}
+      </div>
+
+      <Panel title={`Tasks${tasks.length ? ` (${tasks.length})` : ""}`} bodyClassName="crs-panel-body">
+        {loading && tasks.length === 0 ? (
+          <div style={{ padding: 16 }}>
+            <Skeleton height={44} style={{ marginBottom: 12 }} />
+            <Skeleton height={44} />
+          </div>
+        ) : tasks.length === 0 ? (
+          <EmptyState title="No tasks yet" action={<Button variant="primary" onClick={onNewTask}>Add a task</Button>}>
+            A task is a coding exercise: instructions, starter code and, optionally, the output that passes it.
+          </EmptyState>
+        ) : (
+          <table className="adm-table crs-table">
+            <thead>
+              <tr>
+                <th className="crs-col-order">#</th>
+                <th>Task</th>
+                <th>Language</th>
+                <th>Points</th>
+                <th>Grading</th>
+                <th className="adm-cell-right">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((mt) => {
+                const t = mt.tasks || {};
+                return (
+                  <tr key={mt.id}>
+                    <td data-label="Order" className="adm-cell-muted crs-col-order">{mt.task_order}</td>
+                    <td className="adm-cell-primary">
+                      <button type="button" className="crs-title-btn" onClick={() => onEditTask(mt)}>
+                        {t.title || "Untitled task"}
+                      </button>
+                      {t.prompt && <div className="crs-desc crs-desc-2">{t.prompt}</div>}
+                    </td>
+                    <td data-label="Language">
+                      <code className="crs-code">{t.language || "?"}</code>
+                    </td>
+                    <td data-label="Points">{t.points_value ?? 0}</td>
+                    <td data-label="Grading" className="adm-cell-muted">
+                      {t.expected_output ? "Auto" : "Teacher"}
+                    </td>
+                    <td className="adm-cell-right">
+                      <span className="crs-row-actions">
+                        <Button variant="ghost" onClick={() => onEditTask(mt)}>Edit</Button>
+                        <Button variant="ghost" className="crs-danger-text" onClick={() => onRemoveTask(mt)}>Remove</Button>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </Panel>
+    </>
+  );
+}
+
+// ── Dialogs ──────────────────────────────────────────────────────────────────
+
+/** Shared footer + saving/error state for the edit dialogs. */
+function useSave(onSave, onClose, item) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (values) => {
+    setSaving(true);
+    setError("");
+    const err = await onSave(values, item || null);
+    setSaving(false);
+    if (err) setError(err);
+    else onClose();
+  };
+  return { saving, error, submit };
+}
+
+function FormFooter({ formId, saving, onClose, label }) {
+  return (
+    <>
+      <Button variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+      <button type="submit" form={formId} className="adm-btn adm-btn-primary" disabled={saving}>
+        {saving ? "Saving…" : label}
+      </button>
+    </>
+  );
+}
+
+function CourseDialog({ item, onClose, onSave }) {
+  const [v, setV] = useState({
+    title: item?.title || "",
+    description: item?.description || "",
+    is_free: !!item?.is_free,
+  });
+  const { saving, error, submit } = useSave(onSave, onClose, item);
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+
+  return (
+    <Dialog
+      title={item ? "Edit course" : "New course"}
+      onClose={onClose}
+      footer={<FormFooter formId="crs-course-form" saving={saving} onClose={onClose} label={item ? "Save changes" : "Create course"} />}
+    >
+      <form id="crs-course-form" onSubmit={(e) => { e.preventDefault(); submit(v); }}>
+        <Field label="Title">
+          {(id) => <input id={id} className="adm-input" required value={v.title} onChange={set("title")} placeholder="e.g. Python Fundamentals" />}
+        </Field>
+        <Field label="Description" help="Shown to students on the course page.">
+          {(id) => <textarea id={id} className="adm-textarea" rows={3} value={v.description} onChange={set("description")} placeholder="What will students learn?" />}
+        </Field>
+        <div className="adm-field">
+          <Switch checked={v.is_free} onChange={(on) => setV({ ...v, is_free: on })} label="Free course: every module open to all students" />
+        </div>
+        {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 14 }}>{error}</div>}
+      </form>
+    </Dialog>
+  );
+}
+
+function ModuleDialog({ item, nextOrder, onClose, onSave }) {
+  const [v, setV] = useState({
+    title: item?.title || "",
+    module_type: item?.module_type || "classwork",
+    description: item?.description || "",
+    module_order: item ? item.module_order ?? 0 : nextOrder,
+    points_value: item ? item.points_value ?? 0 : 100,
+    is_free: !!item?.is_free,
+  });
+  const { saving, error, submit } = useSave(onSave, onClose, item);
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+
+  return (
+    <Dialog
+      title={item ? "Edit module" : "New module"}
+      onClose={onClose}
+      width={520}
+      footer={<FormFooter formId="crs-module-form" saving={saving} onClose={onClose} label={item ? "Save changes" : "Create module"} />}
+    >
+      <form id="crs-module-form" onSubmit={(e) => { e.preventDefault(); submit(v); }}>
+        <Field label="Title">
+          {(id) => <input id={id} className="adm-input" required value={v.title} onChange={set("title")} placeholder="e.g. Hello World" />}
+        </Field>
+        <Field label="Type">
+          {(id) => (
+            <select id={id} className="adm-select" value={v.module_type} onChange={set("module_type")}>
+              {MODULE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="Description">
+          {(id) => <textarea id={id} className="adm-textarea" rows={3} value={v.description} onChange={set("description")} placeholder="What does this module cover?" />}
+        </Field>
+        <div className="crs-form-row">
+          <Field label="Position" help="Lower numbers come first.">
+            {(id) => <input id={id} className="adm-input" type="number" min="0" value={v.module_order} onChange={set("module_order")} />}
+          </Field>
+          <Field label="Points">
+            {(id) => <input id={id} className="adm-input" type="number" min="0" value={v.points_value} onChange={set("points_value")} />}
+          </Field>
+        </div>
+        <div className="adm-field">
+          <Switch checked={v.is_free} onChange={(on) => setV({ ...v, is_free: on })} label="Free: open without a subscription" />
+        </div>
+        {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 14 }}>{error}</div>}
+      </form>
+    </Dialog>
+  );
+}
+
+function TaskDialog({ item, onClose, onSave }) {
+  const t = item?.tasks || {};
+  const [v, setV] = useState({
+    title: t.title || "",
+    prompt: t.prompt || "",
+    language: t.language || "python",
+    starter_code: t.starter_code || "",
+    expected_output: t.expected_output || "",
+    points_value: t.points_value ?? 10,
+  });
+  const { saving, error, submit } = useSave(onSave, onClose, item);
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
+
+  return (
+    <Dialog
+      title={item ? "Edit task" : "New task"}
+      onClose={onClose}
+      width={640}
+      footer={<FormFooter formId="crs-task-form" saving={saving} onClose={onClose} label={item ? "Save changes" : "Add task"} />}
+    >
+      <form id="crs-task-form" onSubmit={(e) => { e.preventDefault(); submit(v); }}>
+        <Field label="Title">
+          {(id) => <input id={id} className="adm-input" required value={v.title} onChange={set("title")} placeholder="e.g. Print Hello World" />}
+        </Field>
+        <div className="crs-form-row">
+          <Field label="Language">
+            {(id) => (
+              <select id={id} className="adm-select" value={v.language} onChange={set("language")}>
+                {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
+              </select>
+            )}
+          </Field>
+          <Field label="Points">
+            {(id) => <input id={id} className="adm-input" type="number" min="0" value={v.points_value} onChange={set("points_value")} />}
+          </Field>
+        </div>
+        <Field label="Instructions" help="What the student sees above the editor.">
+          {(id) => <textarea id={id} className="adm-textarea" rows={5} required value={v.prompt} onChange={set("prompt")} placeholder="What should the student build?" />}
+        </Field>
+        <Field label="Starter code">
+          {(id) => <textarea id={id} className="adm-textarea crs-mono" rows={5} spellCheck={false} value={v.starter_code} onChange={set("starter_code")} placeholder="# Code the student starts with" />}
+        </Field>
+        <Field label="Expected output" help="Optional. If set, a run that prints exactly this passes automatically. Leave empty for teacher review.">
+          {(id) => <textarea id={id} className="adm-textarea crs-mono" rows={2} spellCheck={false} value={v.expected_output} onChange={set("expected_output")} placeholder="Hello, World!" />}
+        </Field>
+        {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 14 }}>{error}</div>}
+      </form>
+    </Dialog>
+  );
+}
+
+function ConfirmDialog({ title, body, confirmLabel, danger = true, onConfirm, onClose }) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setWorking(true);
+    setError("");
+    const err = await onConfirm();
+    setWorking(false);
+    if (err) setError(err);
+    else onClose();
+  };
+  return (
+    <Dialog
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={working}>Cancel</Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={run} disabled={working}>
+            {working ? "Working…" : confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <div className="crs-confirm">{body}</div>
+      {error && <div className="adm-notice adm-notice-danger" style={{ marginTop: 14 }}>{error}</div>}
+    </Dialog>
+  );
+}
+
+function TeachersDialog({ course, adminId, onClose, toast }) {
+  const [assigned, setAssigned] = useState([]);
+  const [candidates, setCandidates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [pick, setPick] = useState("");
+  const [working, setWorking] = useState(false);
+  const [confirming, setConfirming] = useState(null);
+
+  const load = useCallback(async () => {
+    const [{ data: rows, error: e1 }, { data: all, error: e2 }] = await Promise.all([
+      supabase
+        .from("course_teachers")
+        .select("id, teacher_id, profiles!course_teachers_teacher_id_fkey(full_name, email)")
+        .eq("course_id", course.id),
+      supabase.from("profiles").select("id, full_name, email").eq("role", "teacher").eq("status", "approved"),
+    ]);
+    if (e1 || e2) toast("Could not load teachers: " + (e1 || e2).message, "error");
+    const list = (rows || []).map((r) => ({
+      id: r.id,
+      teacher_id: r.teacher_id,
+      full_name: r.profiles?.full_name || "",
+      email: r.profiles?.email || "",
+    }));
+    const taken = new Set(list.map((a) => a.teacher_id));
+    setAssigned(list);
+    setCandidates((all || []).filter((x) => !taken.has(x.id)));
+    setLoading(false);
+  }, [course.id, toast]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function assign() {
+    if (!pick) return;
+    setWorking(true);
+    const { error } = await supabase
+      .from("course_teachers")
+      .insert({ course_id: course.id, teacher_id: pick, assigned_by: adminId || null });
+    setWorking(false);
+    if (error) return toast("Could not assign: " + error.message, "error");
+    setPick("");
+    toast("Teacher assigned");
+    load();
+  }
+
+  async function unassign(row) {
+    setWorking(true);
+    const { data, error } = await supabase.from("course_teachers").delete().eq("id", row.id).select("id");
+    setWorking(false);
+    setConfirming(null);
+    if (error || !data?.length) return toast(error ? "Could not remove: " + error.message : NOT_SAVED, "error");
+    toast("Teacher removed from course");
+    load();
+  }
+
+  return (
+    <Dialog title={`Teachers: ${course.title}`} onClose={onClose} width={560}>
+      <p className="adm-help" style={{ marginTop: 0 }}>
+        Assigned teachers see only this course's students, submissions, points and progress. Admins always have full access.
+      </p>
+
+      <div className="crs-assign">
+        <label className="sr-only" htmlFor="crs-teacher-pick">Teacher to assign</label>
+        <select id="crs-teacher-pick" className="adm-select" value={pick} onChange={(e) => setPick(e.target.value)} disabled={loading || !candidates.length}>
+          <option value="">{loading ? "Loading…" : candidates.length ? "Choose a teacher" : "Every approved teacher is assigned"}</option>
+          {candidates.map((c) => (
+            <option key={c.id} value={c.id}>{c.full_name ? `${c.full_name} (${c.email})` : c.email}</option>
+          ))}
+        </select>
+        <Button variant="primary" onClick={assign} disabled={!pick || working}>Assign</Button>
+      </div>
+
+      {loading ? (
+        <Skeleton height={44} />
+      ) : assigned.length === 0 ? (
+        <div className="crs-none">No teachers assigned yet.</div>
+      ) : (
+        <ul className="crs-list">
+          {assigned.map((row) => (
+            <li key={row.id} className="crs-list-row">
+              <div className="adm-person-text crs-grow">
+                <div className="adm-person-name">{row.full_name || "Teacher"}</div>
+                <div className="adm-person-sub">{row.email}</div>
+              </div>
+              {confirming === row.id ? (
+                <span className="crs-row-actions">
+                  <Button variant="ghost" onClick={() => setConfirming(null)} disabled={working}>Keep</Button>
+                  <Button variant="danger" onClick={() => unassign(row)} disabled={working}>Remove</Button>
+                </span>
+              ) : (
+                <Button variant="ghost" className="crs-danger-text" onClick={() => setConfirming(row.id)}>Remove</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  );
+}
+
+const DEFAULT_BLOCK_REASON = "You are not eligible for this certificate. Please contact your instructor.";
+
+function CertificatesDialog({ course, busy, onToggle, onPriceSaved, onClose, toast }) {
+  const [students, setStudents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [price, setPrice] = useState(String(course.certificate_price ?? 0));
+  const [savingPrice, setSavingPrice] = useState(false);
+  const [blocking, setBlocking] = useState(null); // { user_id, name, reason }
+  const [confirming, setConfirming] = useState(null); // { kind: 'unblock'|'revoke', id }
+  const [working, setWorking] = useState(false);
+
+  const load = useCallback(async () => {
+    const [en, ce, bl] = await Promise.all([
+      supabase.from("course_enrollments").select("user_id, profiles(full_name, email)").eq("course_id", course.id),
+      supabase.from("certificates").select("id, user_id, certificate_id, earned_at").eq("course_id", course.id),
+      supabase.from("certificate_blocks").select("id, user_id, reason").eq("course_id", course.id),
+    ]);
+    const err = en.error || ce.error || bl.error;
+    if (err) toast("Could not load students: " + err.message, "error");
+    setStudents(
+      (en.data || []).map((row) => ({
+        user_id: row.user_id,
+        name: row.profiles?.full_name || row.profiles?.email || row.user_id,
+        email: row.profiles?.full_name ? row.profiles?.email : "",
+        cert: (ce.data || []).find((c) => c.user_id === row.user_id) || null,
+        block: (bl.data || []).find((b) => b.user_id === row.user_id) || null,
+      }))
+    );
+    setLoading(false);
+  }, [course.id, toast]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const savedPrice = Number(course.certificate_price || 0);
+  const priceNum = Math.max(0, Number(price) || 0);
+
+  async function savePrice() {
+    setSavingPrice(true);
+    const { data, error } = await supabase.from("courses").update({ certificate_price: priceNum }).eq("id", course.id).select("id");
+    setSavingPrice(false);
+    if (error || !data?.length) {
+      return toast(error ? "Could not save the price (is migration 0023 applied?): " + error.message : NOT_SAVED, "error");
+    }
+    setPrice(String(priceNum));
+    onPriceSaved(priceNum);
+    toast(priceNum > 0 ? `Certificate price set to ৳${priceNum}` : "Certificate is now free");
+  }
+
+  async function block() {
+    setWorking(true);
+    const { error } = await supabase.from("certificate_blocks").upsert({
+      user_id: blocking.user_id,
+      course_id: course.id,
+      reason: blocking.reason.trim() || "You are not eligible for this certificate.",
+    });
+    setWorking(false);
+    if (error) return toast("Could not block: " + error.message, "error");
+    setBlocking(null);
+    toast(`${blocking.name} is blocked from this certificate`);
+    load();
+  }
+
+  async function act(st) {
+    setWorking(true);
+    const { data, error } =
+      confirming.kind === "unblock"
+        ? await supabase.from("certificate_blocks").delete().eq("user_id", st.user_id).eq("course_id", course.id).select("id")
+        : await supabase.from("certificates").delete().eq("id", st.cert.id).select("id");
+    setWorking(false);
+    setConfirming(null);
+    if (error || !data?.length) return toast(error ? "Could not save: " + error.message : NOT_SAVED, "error");
+    toast(confirming.kind === "unblock" ? `${st.name} can earn the certificate again` : "Certificate revoked");
+    load();
+  }
+
+  return (
+    <Dialog title={`Certificates: ${course.title}`} onClose={onClose} width={680}>
+      <div className="adm-dialog-section">
+        <div className="crs-setting-head">
+          <span className="crs-setting-title">Award a certificate for this course</span>
+          <Switch checked={certOn(course)} disabled={busy} onChange={onToggle} label="Award a certificate" hideLabel />
+        </div>
+        <p className="adm-help">
+          When on, every student who finishes all tasks earns the certificate. Blocking a student stops theirs and shows them your message instead.
+        </p>
+      </div>
+
+      <div className="adm-dialog-section">
+        <form className="crs-price" onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
+          <Field label="Price (৳)" help={priceNum > 0 ? "Students finish the course free, then pay once to unlock the certificate." : "0 means the certificate is free on completion."}>
+            {(id) => <input id={id} className="adm-input" type="number" min="0" step="1" value={price} onChange={(e) => setPrice(e.target.value)} />}
+          </Field>
+          <Button variant="primary" type="submit" disabled={savingPrice || priceNum === savedPrice}>
+            {savingPrice ? "Saving…" : "Save price"}
+          </Button>
+        </form>
+      </div>
+
+      <div className="adm-dialog-section">
+        <div className="adm-label">Students ({students.length})</div>
+        {loading ? (
+          <Skeleton height={44} />
+        ) : students.length === 0 ? (
+          <div className="crs-none">No students are enrolled in this course yet.</div>
+        ) : (
+          <ul className="crs-list">
+            {students.map((st) => (
+              <li key={st.user_id} className="crs-list-row crs-list-row-wrap">
+                <div className="adm-person-text crs-grow">
+                  <div className="adm-person-name">{st.name}</div>
+                  <div className="adm-person-sub">
+                    {st.cert
+                      ? `Earned ${new Date(st.cert.earned_at).toLocaleDateString()}, ID ${st.cert.certificate_id}`
+                      : st.block
+                        ? `Message: "${st.block.reason}"`
+                        : st.email || "Not finished yet"}
+                  </div>
+                </div>
+                {st.cert ? <Badge tone="success">Earned</Badge> : st.block ? <Badge tone="danger">Blocked</Badge> : <Badge>In progress</Badge>}
+
+                {confirming?.id === st.user_id ? (
+                  <span className="crs-row-actions">
+                    <Button variant="ghost" onClick={() => setConfirming(null)} disabled={working}>Cancel</Button>
+                    <Button variant={confirming.kind === "revoke" ? "danger" : "primary"} onClick={() => act(st)} disabled={working}>
+                      {confirming.kind === "revoke" ? "Revoke certificate" : "Unblock"}
+                    </Button>
+                  </span>
+                ) : blocking?.user_id === st.user_id ? null : (
+                  <span className="crs-row-actions">
+                    {st.block ? (
+                      <Button variant="ghost" onClick={() => setConfirming({ kind: "unblock", id: st.user_id })}>Unblock</Button>
+                    ) : (
+                      <Button variant="ghost" className="crs-danger-text" onClick={() => setBlocking({ user_id: st.user_id, name: st.name, reason: DEFAULT_BLOCK_REASON })}>
+                        Block
+                      </Button>
+                    )}
+                    {st.cert && (
+                      <Button variant="ghost" className="crs-danger-text" onClick={() => setConfirming({ kind: "revoke", id: st.user_id })}>
+                        Revoke
+                      </Button>
+                    )}
+                  </span>
+                )}
+
+                {blocking?.user_id === st.user_id && (
+                  <form className="crs-block-form" onSubmit={(e) => { e.preventDefault(); block(); }}>
+                    <Field label={`Message ${st.name} will see`}>
+                      {(id) => (
+                        <textarea
+                          id={id}
+                          className="adm-textarea"
+                          rows={2}
+                          value={blocking.reason}
+                          onChange={(e) => setBlocking({ ...blocking, reason: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                    <span className="crs-row-actions">
+                      <Button variant="ghost" onClick={() => setBlocking(null)} disabled={working}>Cancel</Button>
+                      <Button variant="danger" type="submit" disabled={working}>Block certificate</Button>
+                    </span>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Dialog>
   );
 }
