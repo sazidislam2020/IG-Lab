@@ -1,5 +1,5 @@
 // Frame for the public pricing pages: works signed in or out.
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import Icon from "../../components/Icon";
@@ -8,6 +8,7 @@ import "./Billing.css";
 export default function PricingShell({ children }) {
   const { user, isAdmin, isTeacher } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { pathname, search } = useLocation();
   const home = isAdmin ? "/admin" : isTeacher ? "/teacher" : "/dashboard";
   return (
     <div className="pr-page">
@@ -31,7 +32,7 @@ export default function PricingShell({ children }) {
             </>
           ) : (
             <>
-              <Link to="/login?next=/pricing" className="adm-btn adm-btn-ghost">Sign in</Link>
+              <Link to={`/login?next=${encodeURIComponent(pathname + search)}`} className="adm-btn adm-btn-ghost">Sign in</Link>
               <Link to="/signup" className="adm-btn adm-btn-primary">Sign up free</Link>
             </>
           )}
