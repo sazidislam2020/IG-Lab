@@ -160,10 +160,10 @@ Tested on 2026-12-05 after 0026 was run (as super admin): Admin → Payments wit
 Site settings (test file deleted afterwards). Not yet tested end to end: a real payment from a student, and emails
 (need the functions deployed and the webhook).
 
-## Subscriptions (not pushed yet)
+## Subscriptions (pushed 2026-12-05)
 
-Commits on `main`, not pushed: `e937411` and `b0179dc` (plan in [docs/SUBSCRIPTIONS_PLAN.md](docs/SUBSCRIPTIONS_PLAN.md), migration 0028),
-`9f23461` (all the screens), and the commit that adds this section (plan-ending email, these notes). The Learning Engine
+**Pushed to GitHub on 2026-12-05 as `sazidislam2020`, Vercel deploy confirmed.** Commits: `e937411` and `b0179dc` (plan in [docs/SUBSCRIPTIONS_PLAN.md](docs/SUBSCRIPTIONS_PLAN.md), migration 0028),
+`9f23461` (all the screens), `88a0070` (plan-ending email, these notes), `2fd2ec2`, `433be2c` (0029), `828621e` and `621a1a8` (fixes from browser testing). The Learning Engine
 repo has `0c67d8d` (labs lock without Data Lab); its build is already in `public/learning-engine`.
 
 What it adds: `/pricing` (public), `/pricing/build` (custom package with a live price), `/checkout` (manual bKash, BDT or
@@ -174,14 +174,14 @@ and the server enforces it too: course modules, code runs a day, projects, live 
 
 ### Setup (owner, in this order)
 
-1. **Run `supabase/migrations/0028_subscriptions.sql`** in the Supabase SQL editor, after 0026. It creates the plan
+1. **Done 2026-12-05: ran 0028 and 0029.** Run `supabase/migrations/0028_subscriptions.sql` in the Supabase SQL editor, after 0026. It creates the plan
    tables, seeds the agreed prices, moves current `user_subscriptions` into `memberships` (nobody loses access) and
    replaces the old lab and learn "access mode" settings. It was tested on a local Postgres copy, not on live data.
 2. **Admin → Site settings → Payments:** fill in the USD method and details (for example Wise, Payoneer or a bank account) if you
    take dollars. Without them, USD checkout tells members to pay in taka instead. Prices are edited in Admin → Subscriptions, not here.
-3. **Redeploy `send-emails`** (`supabase functions deploy send-emails`) so it knows the new `plan_ending` email, and the
+3. **Done 2026-12-05.** **Redeploy `send-emails`** (`supabase functions deploy send-emails`) so it knows the new `plan_ending` email, and the
    payment emails link to My plan.
-4. **Daily reminders and expiry:** in the SQL editor, enable `pg_cron` once (Database → Extensions) and run
+4. **Done 2026-12-05.** **Daily reminders and expiry:** in the SQL editor, enable `pg_cron` once (Database → Extensions) and run
    `select cron.schedule('renewal-reminders', '0 3 * * *', 'select public.queue_renewal_reminders()');`
    It emails members 7 days and 1 day before a plan ends and closes plans past their 3-day grace period. Access already
    stops on time without it; the job only sends emails and tidies up.
