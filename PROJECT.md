@@ -30,6 +30,8 @@ Commits on local `main` that are **not yet on GitHub** (check with `git log orig
 - `85cb887` Rebuilt admin Approvals, Audit log and Analytics pages
 - `96e8b53` Update this list
 - `8d39eba` Rebuilt certificate & poster designer (canvas selection and undo fixed)
+- `1b97971` Update this list
+- `bcf6631` Rebuilt teacher pages: Overview, new Students page, Submission review (teachers now use the shared sidebar layout)
 - the commit that updates this list again
 
 Both pass `npx eslint src` and `npm run build`.
