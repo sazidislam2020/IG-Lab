@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { useEntitlements } from "../contexts/EntitlementsContext";
 import Icon from "../components/Icon";
 import LogoLoader from "../components/brand/LogoLoader";
+import { loadPublicCourses } from "../lib/coursePages";
 
 // The bundled Learning Engine (scripts/build-learning-engine.mjs copies
 // ../learning-engine/dist here). Its assets use a relative base, so this URL
@@ -27,7 +28,22 @@ const ENGINE_URL = "/learning-engine/index.html";
 
 export default function Learn() {
   const navigate = useNavigate();
-  const { user } = useAuth(); // session exists: ProtectedRoute already gated
+  const { user } = useAuth(); // may be signed out: the library and course books are free for everyone
+  const [params] = useSearchParams();
+  const openBook = params.get("book") || "";
+  // Course books (published courses with a book) for the engine's "Course books" shelf.
+  const [books, setBooks] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadPublicCourses().then(({ courses }) => {
+      if (!live) return;
+      setBooks(courses.filter((c) => c.book_url).map((c) => ({
+        id: c.id, title: c.title, description: c.tagline || "", url: c.book_url, accent: c.accent,
+      })));
+    });
+    return () => { live = false; };
+  }, []);
+  const booksKey = books ? books.map((b) => b.id).join(",") : "";
   const { colors: t, theme } = useTheme();
   const ent = useEntitlements();
   // Plan features the engine needs: its labs ask for "data_lab".
@@ -58,7 +74,12 @@ export default function Learn() {
   // storage, so two people on one browser keep separate libraries. The
   // engine asks with "le:upgrade" when someone opens a locked lab.
   useEffect(() => {
-    const msg = { type: "ignite:context", theme, user: user?.id || "local", ...(features ? { features } : {}) };
+    const msg = {
+      type: "ignite:context", theme, user: user?.id || "local",
+      ...(features ? { features } : {}),
+      ...(books ? { books } : {}),
+      ...(openBook ? { openBook } : {}),
+    };
     const targets = () => [frameRef.current?.contentWindow, popupRef.current].filter((w) => w && !w.closed);
     const onMsg = (e) => {
       if (e.origin !== window.location.origin || !targets().includes(e.source)) return;
@@ -73,7 +94,7 @@ export default function Learn() {
     return () => window.removeEventListener("message", onMsg);
     // features is read through featureKey so a new array with the same items doesn't resend.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme, user?.id, loadKey, featureKey, navigate]);
+  }, [theme, user?.id, loadKey, featureKey, booksKey, openBook, navigate]);
 
   useEffect(() => {
     const prev = document.title;
@@ -88,9 +109,9 @@ export default function Learn() {
       <header style={styles.bar}>
         <button
           style={styles.barBtn}
-          onClick={() => navigate("/dashboard")}
-          aria-label="Back to dashboard"
-          title="Back to dashboard"
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(user ? "/dashboard" : "/"))}
+          aria-label="Back"
+          title="Back"
         >
           <Icon name="arrowRight" size={17} style={{ transform: "rotate(180deg)" }} />
           <span>Back</span>

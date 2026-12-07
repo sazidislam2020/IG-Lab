@@ -13,6 +13,8 @@ import Icon from "../components/Icon";
 import LandingHeader, { Brand } from "../components/landing/LandingHeader";
 import HeroStage from "../components/landing/HeroStage";
 import PricingPreview from "../components/landing/PricingPreview";
+import { CourseCard } from "../components/course/CourseBits";
+import { loadPublicCourses } from "../lib/coursePages";
 import "../components/landing/landing.css";
 
 const PILOT_DAYS = 30;
@@ -83,6 +85,12 @@ function SectionHead({ id, kicker, title, sub }) {
 export default function Landing() {
   const { isDark } = useTheme();
   const { t, n } = useLang();
+  const [courses, setCourses] = useState([]);
+  useEffect(() => {
+    let live = true;
+    loadPublicCourses().then(({ courses: list }) => live && setCourses(list));
+    return () => { live = false; };
+  }, []);
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState(false);
 
@@ -167,6 +175,18 @@ export default function Landing() {
             </ul>
           </div>
         </section>
+
+        {/* ── Courses (published course pages, from the course admin) ── */}
+        {courses.length > 0 && (
+          <section id="courses" className="ln-section" aria-labelledby="ln-courses-title">
+            <div className="ln-wrap">
+              <SectionHead id="ln-courses-title" kicker={t("course.landing_kicker")} title={t("course.landing_title")} sub={t("course.landing_sub")} />
+              <div className="cr-grid">
+                {courses.map((c) => <CourseCard key={c.id} course={c} />)}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ── Features ── */}
         <section id="features" className="ln-section" aria-labelledby="ln-features-title">

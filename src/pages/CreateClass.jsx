@@ -28,7 +28,18 @@ export default function CreateClass() {
   const [courseModules, setCourseModules] = useState([]);
   const [selectedModule, setSelectedModule] = useState(preselectedModuleId || "");
   const [meetLink, setMeetLink] = useState("");
+  const [repeatWeekly, setRepeatWeekly] = useState(false);
   const [creating, setCreating] = useState(false);
+
+  // Weekly series: one class per live module, from the chosen one to the end
+  // of the course, 7 days apart. Each class takes its module's title.
+  const startIndex = Math.max(0, courseModules.findIndex((m) => m.id === selectedModule));
+  const series = mode === "course" && repeatWeekly ? courseModules.slice(startIndex) : [];
+  const canRepeat = mode === "course" && courseModules.length > 1;
+  const needsTitle = series.length === 0;
+  // A module that asks for a longer class ("Weekly online class, 90 minutes.") keeps that length.
+  const minutesFor = (m) => Math.max(duration, Number(/(\d+) minutes/.exec(m.description || "")?.[1]) || 0);
+  const longer = series.filter((m) => minutesFor(m) > duration);
 
   useEffect(() => {
     loadCourses();
@@ -55,11 +66,54 @@ export default function CreateClass() {
   async function loadModules(courseId) {
     const { data } = await supabase
       .from("course_modules")
-      .select("id, title, module_type, module_order")
+      .select("id, title, description, module_type, module_order")
       .eq("course_id", courseId)
       .eq("module_type", "live")
       .order("module_order");
     setCourseModules(data || []);
+    // Opened from a module (?module=...): prefill its title and description.
+    const pre = (data || []).find((m) => m.id === preselectedModuleId);
+    if (pre) {
+      setTitle((v) => v || pre.title);
+      setDescription((v) => v || pre.description || "");
+    }
+  }
+
+  function pickModule(id) {
+    setSelectedModule(id);
+    const mod = courseModules.find((m) => m.id === id);
+    if (!mod) return;
+    // Prefill from the module, unless the teacher already typed something.
+    if (!title.trim()) setTitle(mod.title);
+    if (!description.trim()) setDescription(mod.description || "");
+  }
+
+  async function handleSeries() {
+    if (creating || !date || !time || series.length === 0) return;
+    setCreating(true);
+    const first = new Date(`${date}T${time}:00`);
+    const hostName = profile.full_name?.trim() || profile.email?.split("@")[0] || "Instructor";
+    const rows = series.map((m, i) => ({
+      host_id: profile.id,
+      host_name: hostName,
+      title: m.title,
+      description: m.description || description.trim(),
+      subject: subject.trim(),
+      scheduled_at: new Date(first.getTime() + i * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      duration_min: minutesFor(m),
+      room_id: crypto.randomUUID(),
+      status: "scheduled",
+      meet_link: meetLink.trim() || null,
+      module_id: m.id,
+    }));
+    const { error } = await supabase.from("live_classes").insert(rows);
+    if (error) {
+      console.error("Create classes error:", error);
+      alert("Failed to schedule the classes: " + error.message);
+      setCreating(false);
+      return;
+    }
+    navigate("/classes");
   }
 
   async function handleCreate(startNow = false) {
@@ -149,11 +203,12 @@ export default function CreateClass() {
           )}
 
           <div style={S.field}>
-            <label style={S.label}>Class Title *</label>
+            <label style={S.label}>Class Title {needsTitle && "*"}</label>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={mode === "webinar" ? "e.g. Python Workshop: Build a Calculator" : "e.g. Week 3: Introduction to Loops"}
+              placeholder={series.length ? "Each weekly class uses its module's title" : mode === "webinar" ? "e.g. Python Workshop: Build a Calculator" : "e.g. Week 3: Introduction to Loops"}
+              disabled={series.length > 0}
               style={S.input}
               autoFocus
             />
@@ -179,7 +234,7 @@ export default function CreateClass() {
                   <label style={S.label}>Link to Module</label>
                   <select
                     value={selectedModule}
-                    onChange={(e) => setSelectedModule(e.target.value)}
+                    onChange={(e) => pickModule(e.target.value)}
                     style={S.select}
                   >
                     <option value="">No specific module</option>
@@ -194,6 +249,23 @@ export default function CreateClass() {
                   </select>
                 </div>
               </div>
+              {canRepeat && (
+                <label style={S.repeatBox}>
+                  <input
+                    type="checkbox"
+                    checked={repeatWeekly}
+                    onChange={(e) => setRepeatWeekly(e.target.checked)}
+                    style={{ marginTop: 2 }}
+                  />
+                  <span>
+                    <strong style={{ color: t.txt }}>Repeat every week</strong>
+                    <br />
+                    {repeatWeekly
+                      ? `Schedules ${series.length} classes, one a week from the date below: ${series[0]?.title} to ${series[series.length - 1]?.title}. Each class uses its module's title and description.${longer.length ? ` ${longer.map((m) => m.title).join(", ")} runs ${minutesFor(longer[0])} minutes, as its module says.` : ""}`
+                      : "Schedule one class a week for every live module from the one picked above to the end of the course."}
+                  </span>
+                </label>
+              )}
             </>
           )}
 
@@ -233,7 +305,7 @@ export default function CreateClass() {
 
           <div style={S.row}>
             <div style={{ ...S.field, flex: 1 }}>
-              <label style={S.label}>Date *</label>
+              <label style={S.label}>{series.length ? "First class date *" : "Date *"}</label>
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={S.input} />
             </div>
             <div style={{ ...S.field, flex: 1 }}>
@@ -259,20 +331,32 @@ export default function CreateClass() {
 
           <div style={S.actions}>
             <button onClick={() => navigate("/classes")} style={S.cancelBtn}>Cancel</button>
-            <button
-              onClick={() => handleCreate(true)}
-              disabled={!title.trim() || creating}
-              style={{ ...S.startNowBtn, opacity: !title.trim() || creating ? 0.5 : 1 }}
-            >
-              {creating ? "Starting..." : <><Icon name="play" size={14} /> Start Now</>}
-            </button>
-            <button
-              onClick={() => handleCreate(false)}
-              disabled={!title.trim() || !date || !time || creating}
-              style={{ ...S.createBtn, opacity: !title.trim() || !date || !time || creating ? 0.5 : 1 }}
-            >
-              {creating ? "Creating..." : <><Icon name="clock" size={14} /> Schedule</>}
-            </button>
+            {series.length > 0 ? (
+              <button
+                onClick={handleSeries}
+                disabled={!date || !time || creating}
+                style={{ ...S.createBtn, opacity: !date || !time || creating ? 0.5 : 1 }}
+              >
+                {creating ? "Scheduling..." : <><Icon name="clock" size={14} /> Schedule {series.length} weekly classes</>}
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => handleCreate(true)}
+                  disabled={!title.trim() || creating}
+                  style={{ ...S.startNowBtn, opacity: !title.trim() || creating ? 0.5 : 1 }}
+                >
+                  {creating ? "Starting..." : <><Icon name="play" size={14} /> Start Now</>}
+                </button>
+                <button
+                  onClick={() => handleCreate(false)}
+                  disabled={!title.trim() || !date || !time || creating}
+                  style={{ ...S.createBtn, opacity: !title.trim() || !date || !time || creating ? 0.5 : 1 }}
+                >
+                  {creating ? "Creating..." : <><Icon name="clock" size={14} /> Schedule</>}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </main>
@@ -332,6 +416,10 @@ const makeStyles = (t) => {
     boxSizing: "border-box", resize: "vertical", fontFamily: "inherit",
   },
   row: { display: "flex", gap: 12 },
+  repeatBox: {
+    display: "flex", alignItems: "flex-start", gap: 10, background: t.bg, border: "1px solid " + t.border,
+    borderRadius: 8, padding: "12px 14px", marginBottom: 18, fontSize: 13, color: t.txtDim, cursor: "pointer",
+  },
   durationRow: { display: "flex", gap: 8 },
   durBtn: {
     background: t.bg, border: "1px solid " + t.border, color: t.txtDim,

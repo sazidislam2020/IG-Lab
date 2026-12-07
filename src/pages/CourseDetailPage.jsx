@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { useSubscription } from "../hooks/useSubscription";
 import { loadCourse, moduleState, nextTask, MODULE_TYPES } from "../lib/studentData";
-import { PageHeader, Button, Badge, EmptyState, Skeleton, Dialog, useToast } from "../components/admin/ui";
+import { Button, Badge, EmptyState, Skeleton, Dialog, useToast } from "../components/admin/ui";
 import { Progress } from "../components/StudentBits";
 import CertificateSection from "../components/design/CertificateSection";
 import Icon from "../components/Icon";
+import { loadCoursePage } from "../lib/coursePages";
+import { useLang } from "../i18n/LanguageContext";
+import { CourseHeader, CourseItems, Outcomes, TeacherCard } from "../components/course/CourseBits";
+import EnrollCelebration from "../components/course/EnrollCelebration";
 import "./TeacherPages.css";
 import "./StudentPages.css";
 
@@ -25,17 +29,24 @@ export default function CourseDetailPage() {
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [toast, showToast] = useToast();
+  const { t } = useLang();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [page, setPage] = useState(null); // landing-page fields: tagline, outcomes, items, cards (migration 0033)
+  // "welcome": card + free features after enrolling; "card": the welcome card again from Course items.
+  const [celebrate, setCelebrate] = useState(null);
 
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
     setState(null);
     (async () => {
-      const [c, e, cert, block] = await Promise.all([
+      const [c, e, cert, block, pg] = await Promise.all([
         loadCourse(courseId, user.id),
         supabase.from("course_enrollments").select("id").eq("user_id", user.id).eq("course_id", courseId).maybeSingle(),
         supabase.from("certificates").select("*").eq("user_id", user.id).eq("course_id", courseId).maybeSingle(),
         supabase.from("certificate_blocks").select("reason").eq("user_id", user.id).eq("course_id", courseId).maybeSingle(),
+        loadCoursePage(courseId),
       ]);
       if (cancelled) return;
       if (c.error) setError(c.error.message);
@@ -43,10 +54,15 @@ export default function CourseDetailPage() {
       setEnrolled(!!e.data);
       setCertificate(cert.data || null);
       setCertBlock(block.data || null);
+      setPage(pg.page || null);
+      // Sent here right after enrolling: celebrate once, then drop ?welcome from the address.
+      if (e.data && params.get("welcome") === "1") setCelebrate("welcome");
     })();
     return () => {
       cancelled = true;
     };
+    // params is read once per course; re-running on its change would re-open the celebration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId, user?.id]);
 
   async function join() {
@@ -58,7 +74,16 @@ export default function CourseDetailPage() {
     setBusy(false);
     if (err) return showToast(`Couldn't join: ${err.message}`, "error");
     setEnrolled(true);
-    showToast("You joined this course");
+    setCelebrate("welcome");
+  }
+
+  function closeCelebration() {
+    setCelebrate(null);
+    if (params.get("welcome")) {
+      const p = new URLSearchParams(params);
+      p.delete("welcome");
+      setParams(p, { replace: true });
+    }
   }
 
   async function leave() {
@@ -106,21 +131,25 @@ export default function CourseDetailPage() {
       <Link to="/courses" className="adm-link st-back">
         <Icon name="chevronRight" size={14} style={{ transform: "rotate(180deg)" }} /> All courses
       </Link>
-      <PageHeader
-        title={course.title}
-        description={course.description}
-        actions={
-          <>
-            {isAdmin && <Button to={`/admin/courses?course=${course.id}`}>Edit course</Button>}
-            {isStudent && !enrolled && (
-              <Button variant="primary" onClick={join} disabled={busy}>{busy ? "Joining…" : "Join course"}</Button>
-            )}
-            {isStudent && enrolled && next && (
-              <Button variant="primary" to={`/tasks/${next.task.id}`}>{course.done ? "Continue" : "Start"}</Button>
-            )}
-          </>
-        }
-      />
+      <div className="cr-student-hero">
+        <CourseHeader
+          course={course}
+          page={page}
+          enrolled={isStudent && enrolled}
+          actions={
+            <>
+              {isAdmin && <Button to={`/admin/courses?course=${course.id}`}>Edit course</Button>}
+              {isAdmin && <Button to={`/course/${course.id}`}>{t("course.course_page")}</Button>}
+              {isStudent && !enrolled && (
+                <Button variant="primary" onClick={join} disabled={busy}>{busy ? t("course.enrolling") : t("course.enroll_free")}</Button>
+              )}
+              {isStudent && enrolled && next && (
+                <Button variant="primary" to={`/tasks/${next.task.id}`}>{course.done ? "Continue" : t("course.start_learning")}</Button>
+              )}
+            </>
+          }
+        />
+      </div>
 
       <div className="st-badges">
         {course.is_free ? <Badge tone="success">Free course</Badge> : paidCount > 0 && <Badge tone="neutral">{paidCount} paid module{paidCount === 1 ? "" : "s"}</Badge>}
@@ -167,6 +196,19 @@ export default function CourseDetailPage() {
         </ol>
       )}
 
+      {page && (page.outcomes?.length > 0 || page.book_url || page.teacher_card?.name || isStudent) && (
+        <div className="cr-cols cr-student-extra">
+          <div className="cr-col">
+            <CourseItems course={course} page={page} member={enrolled || !isStudent}
+              onOpenCard={enrolled || !isStudent ? () => setCelebrate("card") : null} />
+            <Outcomes outcomes={page.outcomes} />
+          </div>
+          <div className="cr-col">
+            <TeacherCard card={page.teacher_card} />
+          </div>
+        </div>
+      )}
+
       {isStudent && course.total > 0 && (
         <div className="st-cert">
           <CertificateSection
@@ -199,6 +241,19 @@ export default function CourseDetailPage() {
         >
           <p>It will drop off your home page. The tasks you passed and the points you earned stay, and you can join again any time.</p>
         </Dialog>
+      )}
+      {celebrate && (
+        <EnrollCelebration
+          course={course}
+          page={page}
+          name={(profile?.full_name || "").split(" ")[0]}
+          cardOnly={celebrate === "card"}
+          onClose={closeCelebration}
+          onStart={() => {
+            closeCelebration();
+            if (next) navigate(`/tasks/${next.task.id}`);
+          }}
+        />
       )}
       {toast}
     </>

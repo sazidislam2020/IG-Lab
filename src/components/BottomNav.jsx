@@ -17,6 +17,8 @@ export default function BottomNav() {
   // at the bottom of the screen on phones.
   const hideOn = ["/", "/login", "/signup", "/reset-password", "/simulation", "/pricing", "/pricing/build", "/try", "/schools", "/privacy"];
   if (hideOn.includes(location.pathname)) return null;
+  // Public course pages (/course/<id>) use the landing header, like the home page.
+  if (location.pathname.startsWith("/course/")) return null;
   // The admin area has its own navigation (sidebar / mobile drawer).
   if (location.pathname === "/admin" || location.pathname.startsWith("/admin/")) return null;
   if (location.pathname === "/teacher" || location.pathname.startsWith("/teacher/")) return null;

@@ -22,6 +22,10 @@ const JUDGE0_LANG_MAP = {
   cpp: 105,    // C++ (GCC 14.1.0)
 };
 
+// "python-data" tasks (pandas) run on Judge0's extra runner, "Python for ML 3.12.5".
+const JUDGE0_DATA_API = "https://extra-ce.judge0.com";
+const JUDGE0_DATA_LANG = 31;
+
 export async function executeCode({ language, code }) {
   // 1. The edge function, if it's deployed
   try {
@@ -45,13 +49,14 @@ export async function executeCode({ language, code }) {
   }
 
   // 2. Fall back to the public Judge0 CE API
-  const language_id = JUDGE0_LANG_MAP[language];
+  const isData = language === "python-data";
+  const language_id = isData ? JUDGE0_DATA_LANG : JUDGE0_LANG_MAP[language];
   if (!language_id) {
     throw new Error(`Language "${language}" is not supported by the code runner yet.`);
   }
 
   const resp = await fetch(
-    `${JUDGE0_API}/submissions?base64_encoded=false&wait=true`,
+    `${isData ? JUDGE0_DATA_API : JUDGE0_API}/submissions?base64_encoded=false&wait=true`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

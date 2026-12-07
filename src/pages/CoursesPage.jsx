@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import { useSubscription } from "../hooks/useSubscription";
@@ -13,6 +13,7 @@ export default function CoursesPage() {
   const { user, isAdmin, isTeacher } = useAuth();
   const { isFree } = useSubscription(user?.id);
   const isStudent = !isAdmin && !isTeacher;
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [view, setView] = useState(null); // "mine" | "all"
@@ -53,8 +54,8 @@ export default function CoursesPage() {
       showToast(`Couldn't join ${course.title}: ${err.message}`, "error");
       return;
     }
-    setData((d) => ({ ...d, enrolled: new Set([...d.enrolled, course.id]) }));
-    showToast(`Joined ${course.title}`);
+    // The course page greets them with the welcome card and the free features.
+    navigate(`/courses/${course.id}?welcome=1`);
   }
 
   const ctx = { isStudent, isFree, passed: data?.passed || new Set() };

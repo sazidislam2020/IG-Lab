@@ -18,7 +18,8 @@ import {
 } from "../components/admin/ui";
 import "./AdminCourses.css";
 
-const LANGUAGES = ["python", "javascript", "java", "c", "cpp", "html", "css"];
+// python-data = Python with pandas, numpy and matplotlib (Judge0 "Python for ML").
+const LANGUAGES = ["python", "python-data", "javascript", "java", "c", "cpp", "html", "css"];
 const MODULE_TYPES = [
   { value: "live", label: "Live class", icon: "video" },
   { value: "classwork", label: "Classwork", icon: "code" },
@@ -558,6 +559,7 @@ function CourseView({
   onFree, onCert, onEdit, onDelete, onTeachers, onCerts,
   onNewModule, onOpenModule, onEditModule, onDeleteModule, onModuleFree, onAllFree,
 }) {
+  const { isSuperAdmin } = useAuth();
   const freeCount = modules.filter((m) => m.is_free).length;
   const price = Number(course.certificate_price || 0);
 
@@ -570,6 +572,7 @@ function CourseView({
         actions={
           <>
             <Button onClick={onEdit}>Edit details</Button>
+            {isSuperAdmin && <Button to={`/admin/courses/${course.id}/page`}>Course page and items</Button>}
             <Button variant="danger" onClick={onDelete}>Delete</Button>
           </>
         }

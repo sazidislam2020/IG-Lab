@@ -10,10 +10,11 @@ import parent from "./strings/parent";
 import app from "./strings/app";
 import billing from "./strings/billing";
 import growth from "./strings/growth";
+import course from "./strings/course";
 
 export const LANGS = ["en", "bn"];
 
-export const AREAS = { common, auth, landing, try: tryStrings, school, parent, app, billing, growth };
+export const AREAS = { common, auth, landing, try: tryStrings, school, parent, app, billing, growth, course };
 
 /** Look a key up: "area.key". Falls back to English, then to the key. */
 export function lookup(lang, key, vars) {

@@ -20,7 +20,7 @@ const makeStyles = (t) => ({
   rightPanel: { width: '40%', display: 'flex', flexDirection: 'column', background: t.card },
   panelLabel: { display: 'flex', alignItems: 'center', gap: 8, padding: '8px 16px', fontSize: 11, fontWeight: 600, letterSpacing: 1.2, color: t.txtDim, borderBottom: `1px solid ${t.border}`, textTransform: 'uppercase' },
   panelDot: { width: 6, height: 6, borderRadius: '50%', display: 'inline-block' },
-  taskPrompt: { padding: 20, fontSize: 14, lineHeight: 1.7, color: t.txtSec, borderBottom: `1px solid ${t.border}`, overflow: 'auto', maxHeight: 200, background: t.surface },
+  taskPrompt: { padding: 20, fontSize: 14, lineHeight: 1.7, color: t.txtSec, borderBottom: `1px solid ${t.border}`, overflow: 'auto', maxHeight: '40vh', flexShrink: 0, background: t.surface },
   promptTitle: { fontSize: 18, fontWeight: 700, color: t.txt, marginBottom: 8 },
   promptText: { color: t.txtSec, lineHeight: 1.6 },
   output: { flex: 1, overflow: 'auto', padding: 16, fontFamily: "'JetBrains Mono',monospace", fontSize: 13, lineHeight: 1.7 },
@@ -270,7 +270,8 @@ export default function TaskPage() {
             <div style={S.promptText}>{task?.prompt}</div>
             {task?.expected_output && (
               <div style={{ marginTop: 12, padding: '8px 12px', background: 'rgba(62,207,142,0.08)', borderRadius: 6, fontSize: 12, color: t.success }}>
-                <strong>Expected output:</strong> <code>{task.expected_output}</code>
+                <strong>Expected output:</strong>
+                <pre style={{ margin: '6px 0 0', whiteSpace: 'pre', overflowX: 'auto', fontFamily: "'JetBrains Mono', monospace" }}>{task.expected_output}</pre>
               </div>
             )}
             <div style={{ marginTop: 8, fontSize: 12, color: t.txtDim }}>
@@ -280,7 +281,7 @@ export default function TaskPage() {
           <div style={{ flex: 1, overflow: 'hidden' }}>
             <Editor
               height="100%"
-              language={task?.language === 'cpp' ? 'cpp' : task?.language || 'python'}
+              language={task?.language === 'python-data' ? 'python' : task?.language || 'python'}
               value={code}
               onChange={val => setCode(val || '')}
               theme="vs-dark"

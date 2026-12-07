@@ -241,6 +241,73 @@ remove them) to go back to Resend once you have a domain.
   button, welcome email after confirmation (migration 0032, run), parents' yearly price line.
 - Open work is listed in [AGENTS.md](AGENTS.md) section 9.
 
+## 2026-12-07: three course books as courses, course pages, weekly live classes (pushed; 0033 and 0034 run)
+
+The books in `C:\Abir\Ignite Lab\Courses` are now three courses: **Python Starter (Beginner)**, **Python for Data
+Analysis (Intermediate)** and **Olympiad Coding Puzzles (Expert)**. Each is 8 weeks; every week has a **live** module
+(the weekly online class) and a **classwork** module with that chapter's graded tasks; week 8 is the **boss** module.
+Weeks 1 and 2 are free. 75 tasks in total.
+
+- Data: `scripts/course-books/books.py` (from the books' task cards and answer keys). `build.py` runs every
+  answer-key solution, checks it prints the expected output under the grader's rule, checks no starter code already
+  passes, and writes `supabase/migrations/0034_course_books.sql` (and copies the PDFs to `public/course-books/`). Edit
+  `books.py` and re-run (`python -I scripts/course-books/build.py`, `--offline` reuses checked outputs); don't edit the SQL.
+- Book 2 chapters 3–8 use pandas, which the plain Judge0 Python doesn't have. Those 18 tasks use the new language
+  **`python-data`**, which runs on Judge0's "Python for ML 3.12.5" (`extra-ce.judge0.com`, language 31; pandas 2.2.3,
+  matplotlib). Optional overrides: `JUDGE0_DATA_URL`, `JUDGE0_DATA_LANG`.
+- Weekly classes: Create class has **Repeat every week**: one class per live module from the chosen week to the end of
+  the course, 7 days apart, each titled and described from its module. The task page now shows expected output with
+  its spacing (pandas tables), and Admin → Courses offers `python-data` as a task language.
+- Tested: 0001–0034 on PGlite (0033 and 0034 each run twice), grading of right and wrong output, RLS as a student and a teacher;
+  pages in a local preview with an in-memory Supabase (`.claude/preview/`, not committed).
+
+### Course pages, course books for everyone, enroll celebration (same day, same state)
+
+- **Course landing page** at `/course/<id>`, open to everyone: cover (uploaded or drawn in the course colour), tagline,
+  facts (weeks, weekly live class, tasks, free weeks, certificate), who it's for, learning outcomes, week-by-week
+  outline, teacher card and the items. Signed out, Enroll goes to sign-in and back (`?enroll=1` finishes it); signed
+  in, it enrolls and opens the course.
+- **Home page**: a "Courses" section with a card for every published course (ordered by "Order on home page"), and a
+  Courses link in the header. Header links work from course pages too, and show "My dashboard" when signed in.
+- **Enroll celebration**: joining from the course page, the course list or `/course/<id>` opens the course with
+  `?welcome=1`: confetti and the congratulation card, then each free feature in a gift box the student taps open, one at
+  a time, then Start learning (goes to the first task). Esc/Skip close it; reduced motion turns the animation off.
+- **Super admin → Admin → Courses → (course) → Course page and items** (`/admin/courses/<id>/page`): page fields,
+  outcomes, published switch, and the four items: (1) guide book PDF, (2) congratulation card (title, message with
+  `{name}`/`{course}`, signed by, picture), (3) teacher's profile card (name, role, about, photo), (4) syllabus PDF (if
+  none is uploaded, a syllabus PDF with the outcomes and weeks is made on the fly). Also the course book PDF and the
+  free features list (empty = made from the course). Uploads go to the public `course-files` bucket (super admins
+  only, 25 MB, PDF/PNG/JPEG/WebP). Live preview of the card and teacher card; "Preview enrolling" plays the celebration.
+- **Who sees what**: the public page and `public_courses()` give everything except the guide book and the
+  congratulation card; enrolled students and staff see those on the course page. The guide's URL is in a public
+  bucket, so it's unlisted, not secret.
+- **Learning Engine** (`/learn`) is now open to everyone. The library has a "Course books" shelf with each published
+  course's book; Read downloads the PDF once into the reader's library. `/learn?book=<course id>` opens it straight away
+  (the course pages' Read buttons use this). The labs still need Data Lab (locked when signed out). Rebuilt into
+  `public/learning-engine/`; the engine change is in `../learning-engine` (`src/lib/host.js`, `src/pages/Library.jsx`,
+  `src/styles.css`), not committed there yet.
+- Migration **0033_course_pages.sql**: page columns on `courses` (all optional, `published` defaults to false, so
+  existing courses stay off the home page until a super admin publishes them), the `course-files` bucket and policy,
+  and `public_courses(p_id)` (anon and signed in). 0034 publishes the three new courses with their books.
+- Not done: course text itself (titles, outcomes, week names) is in English only; the Learning Engine's own labels are
+  English only, as before. Admins (not only super admins) can still change course rows through the existing table
+  policy; only the editor page and uploads are super-admin only.
+
+### Setup (owner, in this order)
+
+1. Deploy the runner change: `npx supabase functions deploy execute-code --project-ref eldhuxylyduicwjwofmy` and
+   `npx supabase functions deploy submit-task --project-ref eldhuxylyduicwjwofmy`. Until then, Run works on
+   `python-data` tasks (the browser falls back to Judge0 directly) but Submit says the runner failed and saves nothing.
+2. Run `supabase/migrations/0033_course_pages.sql`, then `0034_course_books.sql` (ask first: 0034 adds the three
+   courses for every student at once and puts them on the home page). **Done 2026-12-07, but** the courses had been
+   made earlier by the old version of the file, so their pages stayed empty and unpublished. The current 0034 fills
+   an empty page in (and never touches an edited one): run `0034_course_books.sql` once more.
+3. Deploy the site (push): the PDFs in `public/course-books/` and the rebuilt `public/learning-engine/` go with it.
+4. Super admin: Admin → Courses → each course → **Course page and items**: add the teacher card, guide book and,
+   if wanted, a congratulation card and syllabus PDF.
+5. Teachers: open each course's week 1 live module → Live classes → Schedule a class → tick **Repeat every week**.
+   A module that asks for a longer class keeps it (Expert week 8, the mock contest, is scheduled at 90 minutes).
+
 ## Still open
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list

@@ -1,7 +1,8 @@
 // Landing page header: logo, section links, language and theme switches,
 // sign in / get started. Below 1024 px the links move into a menu panel.
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useLang } from "../../i18n/LanguageContext";
 import LanguageSwitch from "../../i18n/LanguageSwitch";
@@ -79,7 +80,11 @@ export default function LandingHeader() {
   }, []);
 
   const close = () => setOpen(false);
+  const { user } = useAuth();
+  // Section links jump within the home page; elsewhere (a course page) they go to the home page first.
+  const home = useLocation().pathname === "/" ? "" : "/";
   const links = [
+    ["#courses", t("course.landing_kicker")],
     ["#features", t("landing.nav_features")],
     ["#parents", t("landing.nav_parents")],
     ["#schools", t("landing.nav_schools")],
@@ -98,7 +103,7 @@ export default function LandingHeader() {
 
           <nav className="ln-nav" aria-label={t("landing.nav_label")}>
             {links.map(([href, label]) => (
-              <a key={href} href={href}>
+              <a key={href} href={home + href}>
                 {label}
               </a>
             ))}
@@ -108,12 +113,20 @@ export default function LandingHeader() {
           <div className="ln-header-actions">
             <LanguageSwitch compact className="ln-lang" />
             <ThemeButton className="ln-desk" />
-            <Link to="/login" className="ln-btn ln-btn-text ln-desk">
-              {t("landing.sign_in")}
-            </Link>
-            <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-sm ln-desk">
-              {t("landing.get_started")}
-            </Link>
+            {user ? (
+              <Link to="/dashboard" className="ln-btn ln-btn-primary ln-btn-sm ln-desk">
+                {t("course.my_dashboard")}
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="ln-btn ln-btn-text ln-desk">
+                  {t("landing.sign_in")}
+                </Link>
+                <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-sm ln-desk">
+                  {t("landing.get_started")}
+                </Link>
+              </>
+            )}
             <button
               ref={toggleRef}
               type="button"
@@ -133,7 +146,7 @@ export default function LandingHeader() {
         <div id="ln-menu" ref={panelRef} className="ln-menu">
           <nav aria-label={t("landing.nav_label")}>
             {links.map(([href, label]) => (
-              <a key={href} href={href} onClick={close}>
+              <a key={href} href={home + href} onClick={close}>
                 {label}
               </a>
             ))}
@@ -146,12 +159,20 @@ export default function LandingHeader() {
             <ThemeButton />
           </div>
           <div className="ln-menu-ctas">
-            <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-block" onClick={close}>
-              {t("landing.get_started")}
-            </Link>
-            <Link to="/login" className="ln-btn ln-btn-ghost ln-btn-block" onClick={close}>
-              {t("landing.sign_in")}
-            </Link>
+            {user ? (
+              <Link to="/dashboard" className="ln-btn ln-btn-primary ln-btn-block" onClick={close}>
+                {t("course.my_dashboard")}
+              </Link>
+            ) : (
+              <>
+                <Link to="/signup" className="ln-btn ln-btn-primary ln-btn-block" onClick={close}>
+                  {t("landing.get_started")}
+                </Link>
+                <Link to="/login" className="ln-btn ln-btn-ghost ln-btn-block" onClick={close}>
+                  {t("landing.sign_in")}
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -42,6 +42,8 @@ import AdminAnalytics from "./pages/AdminAnalytics";
 import AdminUserManagement from "./pages/AdminUserManagement";
 import DesignTemplates from "./pages/admin/DesignTemplates";
 import AdminOverview from "./pages/admin/AdminOverview";
+import AdminCoursePage from "./pages/admin/AdminCoursePage";
+import CoursePublic from "./pages/CoursePublic";
 import AdminLayout from "./components/admin/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import BottomNav from "./components/BottomNav";
@@ -106,6 +108,7 @@ export default function App() {
           <Route path="/try" element={<Try />} />
           <Route path="/schools" element={<Schools />} />
           <Route path="/privacy" element={<Privacy />} />
+          <Route path="/course/:courseId" element={<CoursePublic />} />
 
           <Route
             path="/tasks/:taskId"
@@ -183,6 +186,14 @@ export default function App() {
             <Route path="/admin/analytics" element={<AdminAnalytics />} />
             <Route path="/admin/site-settings" element={<SiteSettings />} />
             <Route path="/admin/designs" element={<DesignTemplates />} />
+            <Route
+              path="/admin/courses/:courseId/page"
+              element={
+                <ProtectedRoute requiredRole="super_admin">
+                  <AdminCoursePage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/admin/users"
               element={
@@ -276,15 +287,9 @@ export default function App() {
             }
           />
 
-          {/* Learning Engine: the library is free; the labs need Data Lab (the engine locks them) */}
-          <Route
-            path="/learn"
-            element={
-              <ProtectedRoute>
-                <Learn />
-              </ProtectedRoute>
-            }
-          />
+          {/* Learning Engine: open to everyone. The library and course books are free; the labs need Data Lab
+              (the engine locks them; signed out there are no features, so they stay locked). */}
+          <Route path="/learn" element={<Learn />} />
 
           {/* Catch all */}
           <Route path="*" element={<FallbackRoute />} />

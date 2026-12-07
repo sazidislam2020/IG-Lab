@@ -16,6 +16,13 @@ export const LANGUAGE_IDS: Record<string, number> = {
   cpp: 105,       // G++ 14.1.0
 };
 
+// "python-data" (pandas, numpy, matplotlib) runs on Judge0's extra runner,
+// "Python for ML 3.12.5". The plain CE Python has no pandas.
+// JUDGE0_DATA_URL / JUDGE0_DATA_LANG override it, like JUDGE0_URL above.
+const JUDGE0_DATA_URL = (Deno.env.get("JUDGE0_DATA_URL") || "https://extra-ce.judge0.com").replace(/\/$/, "");
+const JUDGE0_DATA_LANG = Number(Deno.env.get("JUDGE0_DATA_LANG") || 31);
+const DATA_LANGUAGES = new Set(["python-data"]);
+
 // Markup is not executed: its "output" is the source itself, which the
 // grader checks against the expected snippet.
 export const MARKUP = new Set(["html", "css"]);
@@ -36,18 +43,21 @@ export async function runCode(language: string, code: string, stdin = ""): Promi
   if (MARKUP.has(language)) {
     return { stdout: code, stderr: "", compile_output: "", status: "Accepted", status_id: 3, time: null, memory: null };
   }
-  const language_id = LANGUAGE_IDS[language];
+  const isData = DATA_LANGUAGES.has(language);
+  const language_id = isData ? JUDGE0_DATA_LANG : LANGUAGE_IDS[language];
   if (!language_id) throw new RunnerError(`Language "${language}" can't be run yet.`);
+  const baseUrl = isData ? JUDGE0_DATA_URL : JUDGE0_URL;
 
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (JUDGE0_KEY) {
+  // The RapidAPI key belongs to the main runner only.
+  if (JUDGE0_KEY && !isData) {
     headers["X-RapidAPI-Key"] = JUDGE0_KEY;
     if (JUDGE0_HOST) headers["X-RapidAPI-Host"] = JUDGE0_HOST;
   }
 
   let resp: Response;
   try {
-    resp = await fetch(`${JUDGE0_URL}/submissions?base64_encoded=false&wait=true`, {
+    resp = await fetch(`${baseUrl}/submissions?base64_encoded=false&wait=true`, {
       method: "POST",
       headers,
       body: JSON.stringify({ language_id, source_code: code, stdin }),

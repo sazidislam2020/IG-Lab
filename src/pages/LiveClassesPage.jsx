@@ -133,7 +133,7 @@ export default function LiveClassesPage() {
       <PageHeader
         title="Live classes"
         description={canHost ? "Schedule classes and run them by video call." : "Join your teachers by video call. Classes open here when they start."}
-        actions={canHost && <Button variant="primary" to="/classes/create"><Icon name="plus" size={15} /> Schedule a class</Button>}
+        actions={canHost && <Button variant="primary" to={moduleId ? `/classes/create?module=${moduleId}` : "/classes/create"}><Icon name="plus" size={15} /> Schedule a class</Button>}
       />
 
       {error && <div className="adm-notice adm-notice-danger" style={{ marginBottom: 14 }}>Couldn't load classes: {error}</div>}
@@ -178,7 +178,7 @@ export default function LiveClassesPage() {
           {list.length === 0 ? (
             <EmptyState
               title={view === "past" ? "No past classes" : view === "hosting" ? "You aren't hosting any classes" : "No classes scheduled"}
-              action={canHost && view !== "past" && <Button to="/classes/create">Schedule a class</Button>}
+              action={canHost && view !== "past" && <Button to={moduleId ? `/classes/create?module=${moduleId}` : "/classes/create"}>Schedule a class</Button>}
             >
               {view === "upcoming" && !canHost && (groups.live.length ? "The class above is the only one right now." : "Your teachers' classes appear here as soon as they're scheduled.")}
             </EmptyState>
