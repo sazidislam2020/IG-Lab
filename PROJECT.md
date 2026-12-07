@@ -301,7 +301,8 @@ Weeks 1 and 2 are free. 75 tasks in total.
 2. Run `supabase/migrations/0033_course_pages.sql`, then `0034_course_books.sql` (ask first: 0034 adds the three
    courses for every student at once and puts them on the home page). **Done 2026-12-07, but** the courses had been
    made earlier by the old version of the file, so their pages stayed empty and unpublished. The current 0034 fills
-   an empty page in (and never touches an edited one): run `0034_course_books.sql` once more.
+   an empty page in (and never touches an edited one). Re-run on live 2026-12-07: the three courses are published
+   with their pages and books; the two older courses are unchanged (unpublished).
 3. Deploy the site (push): the PDFs in `public/course-books/` and the rebuilt `public/learning-engine/` go with it.
 4. Super admin: Admin → Courses → each course → **Course page and items**: add the teacher card, guide book and,
    if wanted, a congratulation card and syllabus PDF.
