@@ -86,6 +86,7 @@ export default function LandingHeader() {
   const links = [
     ["#courses", t("course.landing_kicker")],
     ["#features", t("landing.nav_features")],
+    ["#industrial", t("landing.nav_industrial")],
     ["#parents", t("landing.nav_parents")],
     ["#schools", t("landing.nav_schools")],
     ["#pricing", t("landing.nav_pricing")],

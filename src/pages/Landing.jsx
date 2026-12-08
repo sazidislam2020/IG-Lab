@@ -13,6 +13,7 @@ import Icon from "../components/Icon";
 import LandingHeader, { Brand } from "../components/landing/LandingHeader";
 import HeroStage from "../components/landing/HeroStage";
 import PricingPreview from "../components/landing/PricingPreview";
+import IndustrialTrack from "../components/landing/IndustrialTrack";
 import { CourseCard } from "../components/course/CourseBits";
 import { loadPublicCourses } from "../lib/coursePages";
 import "../components/landing/landing.css";
@@ -28,6 +29,7 @@ function pricesFrom(catalog) {
   return {
     trialDays: num(catalog?.settings?.trial_days, 7),
     allMonth: all,
+    allYear: num(plan("all-access")?.price_year_bdt, 8990),
     allDay: Math.round(all / 30),
     dataMonth: num(plan("data-pass")?.price_month_bdt, 299),
     seat: Math.round(schoolYear / 12),
@@ -188,6 +190,9 @@ export default function Landing() {
           </section>
         )}
 
+        {/* ── Industrial track: the path to industry tools, with real lab code ── */}
+        <IndustrialTrack days={days} />
+
         {/* ── Features ── */}
         <section id="features" className="ln-section" aria-labelledby="ln-features-title">
           <div className="ln-wrap">
@@ -218,7 +223,7 @@ export default function Landing() {
               </div>
             </div>
             <div className="ln-aud-card">
-              <Bullets items={[t("landing.par_b1"), t("landing.par_b2"), t("landing.par_b3"), t("landing.par_b4")]} />
+              <Bullets items={[t("landing.par_b1"), t("landing.par_b2"), t("landing.par_b3"), t("landing.par_b4"), t("landing.par_b5")]} />
               <p className="ln-price-line">{t("landing.par_price", { day: n(P.allDay), month: tk(P.allMonth) })}</p>
               <p className="ln-price-sub">{t("landing.par_year", { year: tk(P.allYear) })}</p>
             </div>
@@ -313,6 +318,8 @@ export default function Landing() {
                 ["pay", {}],
                 ["lang", {}],
                 ["device", {}],
+                ["kit", {}],
+                ["ind", {}],
                 ["parent", {}],
                 ["school", { days: n(PILOT_DAYS), seat: tk(P.seat) }],
                 ["free", { days }],

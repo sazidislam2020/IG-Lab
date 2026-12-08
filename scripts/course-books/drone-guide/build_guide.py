@@ -16,6 +16,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "brand"))
+import doc as brand_doc  # noqa: E402
 from drone import DRONE  # noqa: E402
 from missions import SOLUTIONS  # noqa: E402
 
@@ -508,14 +510,7 @@ def build():
     total_points = sum(t["points"] for w in weeks for t in w["tasks"])
 
     body = f'''
-<section class="cover">
-  <div class="brand"><svg viewBox="3 0 58 62" width="34" height="36"><rect x="9.5" y="24.5" width="45" height="33" rx="11" fill="none" stroke="#fff" stroke-width="5"/><line x1="32" y1="24" x2="32" y2="17.5" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle fill="#fff" cx="24" cy="41" r="4.5"/><circle fill="#fff" cx="40" cy="41" r="4.5"/><path d="M32 1C32.9 7.3 34.7 9.1 41 10C34.7 10.9 32.9 12.7 32 19C31.1 12.7 29.3 10.9 23 10C29.3 9.1 31.1 7.3 32 1Z" fill="#FF6B2B"/></svg><span>IGNITE <b>LAB</b></span></div>
-  <div class="cover-art">{svg(400, 330, f'<circle cx="200" cy="165" r="150" fill="#0284C7" fill-opacity=".18"/><circle cx="200" cy="165" r="105" fill="none" stroke="#0284C7" stroke-opacity=".5" stroke-width="2" stroke-dasharray="6 8"/>{drone_top(230, 200, 165, -20)}', "art")}</div>
-  <p class="kicker">Course 4 &nbsp;·&nbsp; Beginner &nbsp;·&nbsp; Class 6 to 8</p>
-  <h1>Drone Coding</h1>
-  <p class="sub">Program a drone in Python, from first takeoff to an obstacle course.</p>
-  <p class="meta">Guide book &nbsp;·&nbsp; 8 weeks &nbsp;·&nbsp; {total_tasks} graded tasks &nbsp;·&nbsp; 10 lab missions</p>
-</section>
+{brand_doc.cover_page("drone")}
 
 <section class="page-section">
   <h2 class="plain">Contents</h2>
@@ -685,7 +680,7 @@ td.bn { font-family: "Noto Sans Bengali", sans-serif; }
 
 def main():
     doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Drone Coding: guide book</title>'
-           f'<style>{CSS}</style></head><body>{build()}</body></html>')
+           f'<style>{brand_doc.FONT_IMPORT}{CSS}{brand_doc.css("drone", "Ignite Lab | Drone Coding guide book")}</style></head><body>{build()}</body></html>')
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(doc)
     print("wrote", OUT_HTML)

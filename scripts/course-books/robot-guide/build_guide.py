@@ -18,6 +18,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "brand"))
+import doc as brand_doc  # noqa: E402
 from robot_industrial import ROBOT_IND  # noqa: E402
 from missions import MISSIONS  # noqa: E402
 from chapters import (CH, COMMANDS, SPEED_ZONE, LANG, GLOSSARY, SAFETY_RULES, CLASS_PLAN,  # noqa: E402
@@ -692,15 +694,7 @@ def build():
                         f'points)</td></tr>' for i, (w, m) in enumerate(zip(weeks, MISSIONS), start=1))
 
     return f'''
-<section class="cover">
-  <div class="brand">{LOGO}<span>IGNITE <b>LAB</b></span></div>
-  <div class="cover-art">{cover_art()}</div>
-  <p class="kicker">Course 5 &nbsp;·&nbsp; Industrial track &nbsp;·&nbsp; Class 9 to 12 and university</p>
-  <h1>Industrial Robot Programming</h1>
-  <p class="sub">{e(ROBOT_IND["page"]["tagline"])}</p>
-  <p class="meta">Guide book &nbsp;·&nbsp; 8 weeks &nbsp;·&nbsp; {total_tasks} graded tasks &nbsp;·&nbsp; 8 lab missions
-  &nbsp;·&nbsp; virtual robot, nothing to buy</p>
-</section>
+{brand_doc.cover_page("robot_industrial")}
 
 <section class="page-section">
   <h2 class="plain">Contents</h2>
@@ -956,7 +950,7 @@ table.lang code { font-size: 0.95em; }
 
 def main():
     doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Industrial Robot Programming: guide '
-           f'book</title><style>{CSS}</style></head><body>{build()}</body></html>')
+           f'book</title><style>{brand_doc.FONT_IMPORT}{CSS}{brand_doc.css("robot_industrial", "Ignite Lab | Industrial Robot Programming guide book")}</style></head><body>{build()}</body></html>')
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(doc)
     print("wrote", OUT_HTML)
