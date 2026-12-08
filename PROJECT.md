@@ -309,7 +309,7 @@ Weeks 1 and 2 are free. 75 tasks in total.
 5. Teachers: open each course's week 1 live module → Live classes → Schedule a class → tick **Repeat every week**.
    A module that asks for a longer class keeps it (Expert week 8, the mock contest, is scheduled at 90 minutes).
 
-## 2026-12-08: drone lab in the Robot Lab (not pushed)
+## 2026-12-08: drone lab in the Robot Lab (pushed)
 
 A second machine in the Robot Lab: students program a drone in Python, at `/simulation/drone` (same `robot_lab`
 feature; a "Robot arm | Drone" switch sits in both lab headers). No migration, no function deploy.
@@ -330,7 +330,7 @@ feature; a "Robot arm | Drone" switch sits in both lab headers). No migration, n
   banner); 1440 px and 390 px, English and Bangla; the robot arm page still works.
 - **Not done:** a drone taster on `/try`, wind and hold-height (PID) missions.
 
-## 2026-12-08: Drone Coding course and guide book (not pushed; 0035 not run)
+## 2026-12-08: Drone Coding course and guide book (pushed; 0035 run)
 
 A 4th course, **Drone Coding (Beginner)**, for class 6 to 8: 8 weeks, each with a live module (the class flies that
 week's lab mission together) and a classwork module with 3 graded Python tasks (24 tasks, 860 points). Week 8 is the
@@ -353,6 +353,7 @@ numbers (time, distance, routes); the drone lab missions are the hands-on part.
 
 1. Push (the PDF goes out with the site).
 2. Run `supabase/migrations/0035_drone_course.sql` (ask first: it publishes the course on the home page for everyone).
+   **Done 2026-12-08 by the owner**: the course is published (order 4) with 16 modules, 24 tasks and its guide book.
 3. Super admin: Admin → Courses → Drone Coding → **Course page and items**: teacher card, cover, congratulation card.
 4. Teacher: week 1 live module → Live classes → Schedule a class → **Repeat every week**.
 
