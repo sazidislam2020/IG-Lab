@@ -1,6 +1,7 @@
 // The landing page's 3D robot: the Robot Lab's 6-axis arm on a round base
 // plate, picking a block up from one pad and putting it on the other, over
-// and over. Plain three.js (no React) so the OG-image script can use it too.
+// and over, with the drone lab's drone flying a figure of eight above it.
+// Plain three.js (no React) so the OG-image script can use it too.
 //
 //   const s = createRobotScene(container, { dark, still });
 //   s.setPointer(x, y)   x, y in -1..1; the stage turns gently toward it
@@ -15,6 +16,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { ArmView, r2w } from "../../robot/view.js";
 import { INDUSTRIAL_6 as ARM } from "../../robot/specs.js";
 import { ik, downR, col } from "../../robot/kinematics.js";
+import { makeDrone } from "../../drone/model.js";
 
 const CUBE = 0.046; // block edge, m
 const OPEN = 0.074; // jaw gap when open
@@ -23,6 +25,21 @@ const PAD_A = [0.33, 0.21];
 const PAD_B = [0.33, -0.21];
 const Z_UP = 0.17; // tool height above the pads while travelling
 const Z_GRIP = CUBE / 2 + 0.008; // fingertip centre when gripping
+
+// The drone's flight: a figure of eight above the arm (three.js frame, metres, seconds).
+const FLY = { c: [0.12, 0.77, 0.0], rx: 0.27, rz: 0.16, period: 11, scale: 0.95 };
+function flyAt(t) {
+  const a = (t / FLY.period) * Math.PI * 2;
+  return new THREE.Vector3(
+    FLY.c[0] + FLY.rx * Math.sin(a),
+    FLY.c[1] + 0.03 * Math.sin(2 * a + 0.8) + 0.006 * Math.sin(t * 5.3), // slow climb and sink, small hover wobble
+    FLY.c[2] + FLY.rz * Math.sin(2 * a)
+  );
+}
+const headingAt = (t) => {
+  const v = flyAt(t + 0.02).sub(flyAt(t - 0.02));
+  return Math.atan2(-v.z, v.x);
+};
 
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -141,7 +158,7 @@ export function createRobotScene(container, opts = {}) {
   scene.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
-  const target = new THREE.Vector3(0.13, 0.22, 0);
+  const target = new THREE.Vector3(0.13, 0.36, 0);
 
   // Lights: warm key with a soft shadow, cool rim from behind, sky fill.
   scene.add(new THREE.HemisphereLight("#eef3ff", "#3b2f28", 0.55));
@@ -208,6 +225,28 @@ export function createRobotScene(container, opts = {}) {
   cube.receiveShadow = true;
   stage.add(cube);
 
+  const drone = makeDrone();
+  drone.g.scale.setScalar(FLY.scale);
+  drone.g.traverse((o) => o.isMesh && (o.castShadow = true));
+  stage.add(drone.g);
+  let yawPrev = null;
+  function fly(t, dt) {
+    drone.g.position.copy(flyAt(t));
+    let yaw = headingAt(t);
+    if (yawPrev !== null) {
+      // keep the heading continuous so it never spins the long way round
+      while (yaw - yawPrev > Math.PI) yaw -= Math.PI * 2;
+      while (yaw - yawPrev < -Math.PI) yaw += Math.PI * 2;
+    }
+    yawPrev = yaw;
+    drone.g.rotation.set(0, yaw, 0);
+    // lean into the turn and dip the nose a little, like a real quadcopter flying forward
+    let turn = headingAt(t + 0.05) - headingAt(t - 0.05);
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn)) / 0.1; // rad/s
+    drone.tiltG.rotation.set(-Math.max(-0.35, Math.min(0.35, turn * 0.09)), 0, -0.1);
+    drone.spin(1, dt);
+  }
+
   const plan = planCycle();
   const padPos = {
     A: r2w([PAD_A[0], PAD_A[1], CUBE / 2 + 0.004]),
@@ -231,7 +270,7 @@ export function createRobotScene(container, opts = {}) {
   // Camera framing: fit a sphere around the arm whatever the aspect.
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   function placeCamera() {
-    const R = 0.52;
+    const R = 0.62; // the arm and the drone above it
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dist = R / Math.sin(Math.min(vfov, hfov) / 2);
@@ -277,6 +316,7 @@ export function createRobotScene(container, opts = {}) {
     stage.rotation.y = pointer.sx * 0.22;
     placeCamera();
     pose(time);
+    fly(time, dt);
     render();
     schedule();
   }
@@ -299,6 +339,7 @@ export function createRobotScene(container, opts = {}) {
     pointer.sx = pointer.sy = 0;
     placeCamera();
     pose(STILL_T);
+    fly(STILL_T, 0);
     render();
   }
   function refresh() {
@@ -327,6 +368,7 @@ export function createRobotScene(container, opts = {}) {
   if (still) drawStill();
   else {
     pose(time);
+    fly(time, 0);
     render();
     schedule();
   }
@@ -354,6 +396,7 @@ export function createRobotScene(container, opts = {}) {
     /** Render one pose at loop time t (used for screenshots). */
     renderAt(t) {
       pose(t);
+      fly(t, 0);
       placeCamera();
       render();
     },
@@ -365,6 +408,7 @@ export function createRobotScene(container, opts = {}) {
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       arm.dispose();
+      drone.dispose();
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());

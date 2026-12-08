@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { forward, col } from "./kinematics.js";
+import { logoCanvas, logoAspect } from "../components/brand/logoTexture.js";
 
 export const r2w = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
 export const w2r = (v) => [v.x, -v.z, v.y];
@@ -65,6 +66,7 @@ export class ArmView {
       this.group.add(a, b, h, ring);
       a.castShadow = b.castShadow = h.castShadow = !ghost;
     }
+    if (!ghost) this.addLogo(c.body);
     // gripper
     const g = spec.gripper;
     this.palm = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.jointMat);
@@ -85,6 +87,38 @@ export class ArmView {
       t.renderOrder = 10;
       this.triads.push(t);
       this.group.add(t);
+    }
+  }
+
+  /**
+   * The Ignite Lab logo along the upper arm, three times round it so one always faces you. It is a thin curved strip that wraps
+   * the link, as a child of the link's cylinder, so it moves and scales with it.
+   */
+  addLogo(bodyColor) {
+    const spec = this.spec;
+    // the biggest straight part: link i's "a" segment is d long, its "b" segment a long
+    let best = null;
+    spec.dh.forEach((row, i) => {
+      // (not the base column: the pedestal covers part of it)
+      for (const [k, len] of [[0, i ? Math.abs(row.d) : 0], [1, Math.abs(row.a)]]) {
+        const r = spec.linkRadius[i] * (k ? 0.92 : 1);
+        if (!best || len * r > best.len * best.r) best = { i, k, len, r };
+      }
+    });
+    if (!best || best.len < 1e-3) return;
+    const light = new THREE.Color(bodyColor).getHSL({}).l > 0.5;
+    this.logoTex = new THREE.CanvasTexture(logoCanvas({ ink: light ? "#18181B" : "#FAFAFA", height: 96, turn: true }));
+    this.logoTex.colorSpace = THREE.SRGBColorSpace;
+    this.logoTex.anisotropy = 4;
+    const mat = new THREE.MeshStandardMaterial({ map: this.logoTex, transparent: true, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2 });
+    const frac = 0.5; // of the link's length
+    const R = 1.02; // just outside the link's surface
+    const arc = (frac * best.len) / logoAspect(); // logo width in metres
+    const theta = arc / (R * best.r);
+    const link = this.links[best.i][best.k];
+    for (const c of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+      const strip = new THREE.Mesh(new THREE.CylinderGeometry(R, R, frac, 24, 1, true, c - theta / 2, theta), mat);
+      link.add(strip);
     }
   }
 
@@ -154,6 +188,7 @@ export class ArmView {
   }
 
   dispose() {
+    this.logoTex?.dispose();
     this.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());

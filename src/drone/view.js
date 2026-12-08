@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { hoopPosts } from "./sim.js";
+import { makeDrone } from "./model.js";
 
 const w = (p) => new THREE.Vector3(p[0], p[2] ?? 0, -p[1]);
 const PAD_COLORS = { white: "#e5e7eb", red: "#ef4444", green: "#22c55e", blue: "#3b82f6" };
@@ -57,67 +58,6 @@ function floorDisc(color, r, label) {
   return g;
 }
 
-function makeDrone() {
-  const g = new THREE.Group(); // yaw
-  const tiltG = new THREE.Group(); // pitch and roll
-  g.add(tiltG);
-  const body = new THREE.MeshStandardMaterial({ color: "#2b2f36", roughness: 0.45, metalness: 0.3 });
-  const accent = new THREE.MeshStandardMaterial({ color: "#ff6b2b", roughness: 0.5 });
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.1), body);
-  shell.castShadow = true;
-  tiltG.add(shell);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.07), accent);
-  top.position.y = 0.035;
-  tiltG.add(top);
-  // nose camera, so the front is easy to see
-  const cam = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), new THREE.MeshStandardMaterial({ color: "#111", roughness: 0.2, metalness: 0.6 }));
-  cam.position.set(0.085, -0.005, 0);
-  tiltG.add(cam);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), new THREE.MeshBasicMaterial({ color: "#22c55e" }));
-  led.position.set(0.081, 0.018, 0);
-  tiltG.add(led);
-  const props = [];
-  const armGeo = new THREE.BoxGeometry(0.15, 0.014, 0.018);
-  const propMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", transparent: true, opacity: 0.85 });
-  const blurMat = new THREE.MeshBasicMaterial({ color: "#cbd5e1", transparent: true, opacity: 0.18, side: THREE.DoubleSide });
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2;
-    const arm = new THREE.Mesh(armGeo, body);
-    arm.position.set(Math.cos(a) * 0.075, 0, Math.sin(a) * 0.075);
-    arm.rotation.y = -a;
-    arm.castShadow = true;
-    tiltG.add(arm);
-    const hub = new THREE.Group();
-    hub.position.set(Math.cos(a) * 0.12, 0.02, Math.sin(a) * 0.12);
-    const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 12), body);
-    motor.position.y = -0.012;
-    hub.add(motor);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.003, 0.012), propMat);
-    hub.add(blade);
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.055, 24), blurMat);
-    disc.rotation.x = -Math.PI / 2;
-    disc.visible = false;
-    hub.add(disc);
-    const guard = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.004, 6, 28), accent);
-    guard.rotation.x = Math.PI / 2;
-    hub.add(guard);
-    tiltG.add(hub);
-    props.push({ blade, disc, dir: i % 2 ? 1 : -1 });
-  }
-  // legs
-  for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.008, 0.008), body);
-    leg.position.set(0, -0.045, s * 0.04);
-    tiltG.add(leg);
-    for (const t of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.03, 0.006), body);
-      post.position.set(t * 0.04, -0.03, s * 0.04);
-      tiltG.add(post);
-    }
-  }
-  return { g, tiltG, props, led };
-}
-
 export class DroneView {
   constructor(container) {
     this.container = container;
@@ -160,7 +100,7 @@ export class DroneView {
     this.parcel.castShadow = true;
     this.parcel.visible = false;
     scene.add(this.parcel);
-    this.shadowDot = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.25, depthWrite: false }));
+    this.shadowDot = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.25, depthWrite: false }));
     this.shadowDot.rotation.x = -Math.PI / 2;
     scene.add(this.shadowDot);
 
@@ -266,12 +206,7 @@ export class DroneView {
     d.g.rotation.set(0, sim.yaw, 0);
     // pitch: nose down when speeding up forward; roll: lean into a left move
     d.tiltG.rotation.set(-sim.tilt[1], 0, -sim.tilt[0]);
-    const fast = sim.spin > 0.6;
-    for (const p of d.props) {
-      p.blade.rotation.y += p.dir * sim.spin * 60 * dt;
-      p.disc.visible = fast;
-      p.blade.visible = !fast;
-    }
+    d.spin(sim.spin, dt);
     d.led.material.color.set(sim.state === "crashed" ? "#ef4444" : sim.battery < 15 ? "#f59e0b" : "#22c55e");
     this.shadowDot.position.copy(w([sim.p[0], sim.p[1], 0.003]));
     this.shadowDot.material.opacity = Math.max(0.06, 0.3 - sim.p[2] * 0.08);

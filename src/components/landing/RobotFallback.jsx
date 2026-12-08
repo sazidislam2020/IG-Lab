@@ -1,6 +1,6 @@
-// Still drawing of the hero robot arm. Shown while three.js loads, and
-// instead of the 3D scene when WebGL is missing. Same pose and colours as
-// the 3D arm (robotScene.js), so the swap is barely visible.
+// Still drawing of the hero robot arm and the drone above it. Shown while three.js loads, and
+// instead of the 3D scene when WebGL is missing. Same pose, framing and colours as the 3D scene
+// at its start (robotScene.js), so the swap is barely visible.
 export default function RobotFallback() {
   return (
     <svg className="ln-robot-svg" viewBox="0 0 600 600" aria-hidden="true" focusable="false">
@@ -18,6 +18,7 @@ export default function RobotFallback() {
           <stop offset="1" stopColor="#2a2d33" />
         </linearGradient>
       </defs>
+      <g transform="translate(281 475) scale(0.895) translate(-300 -450)">
       <ellipse cx="300" cy="470" rx="300" ry="120" fill="url(#ln-fb-blob)" />
       {/* plate */}
       <ellipse cx="300" cy="462" rx="285" ry="120" className="ln-fb-edge" />
@@ -50,6 +51,22 @@ export default function RobotFallback() {
       <rect x="452" y="366" width="10" height="20" fill="#e9e6df" />
       <path d="M424 372 L456 372 L456 400 L424 400 Z" fill="#ff6b2b" />
       <path d="M424 372 L456 372 L462 366 L430 366 Z" fill="#ff9a66" />
+      </g>
+      {/* the drone, flying above the arm */}
+      <g transform="translate(285 92)">
+        <line x1="-58" y1="-6" x2="58" y2="6" stroke="#2b2f36" strokeWidth="6" />
+        <line x1="-58" y1="6" x2="58" y2="-6" stroke="#2b2f36" strokeWidth="6" />
+        <ellipse cx="-58" cy="-4" rx="26" ry="7" fill="none" stroke="#ff6b2b" strokeWidth="3" />
+        <ellipse cx="58" cy="-4" rx="26" ry="7" fill="none" stroke="#ff6b2b" strokeWidth="3" />
+        <ellipse cx="-40" cy="-10" rx="22" ry="5" fill="none" stroke="#ff6b2b" strokeWidth="3" />
+        <ellipse cx="40" cy="-10" rx="22" ry="5" fill="none" stroke="#ff6b2b" strokeWidth="3" />
+        <rect x="-30" y="-10" width="60" height="20" rx="3" fill="#2b2f36" />
+        <rect x="-22" y="-16" width="40" height="8" rx="2" fill="#3a404a" />
+        <rect x="14" y="-16" width="9" height="8" fill="#ff6b2b" />
+        <line x1="-20" y1="18" x2="20" y2="18" stroke="#2b2f36" strokeWidth="3" />
+        <line x1="-12" y1="10" x2="-12" y2="18" stroke="#2b2f36" strokeWidth="3" />
+        <line x1="12" y1="10" x2="12" y2="18" stroke="#2b2f36" strokeWidth="3" />
+      </g>
     </svg>
   );
 }

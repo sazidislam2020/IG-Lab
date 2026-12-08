@@ -28,8 +28,8 @@ export default {
     hero_cta: "Start free {days}-day trial",
     hero_cta2: "Try it now, no sign-up",
     hero_note: "No card needed. Pay by bKash only if you want to continue.",
-    robot_label: "3D robot arm from the Robot Lab, picking up a block and putting it down on the other side",
-    robot_chip: "The Robot Lab arm, live in 3D",
+    robot_label: "3D robot arm from the Robot Lab, picking up a block and putting it down on the other side, with a drone from the drone lab flying above it",
+    robot_chip: "The Robot Lab arm and drone, live in 3D",
 
     // stats (true numbers only)
     stats_label: "Ignite Lab in numbers",
@@ -210,8 +210,8 @@ export default {
     hero_cta: "{days} দিনের ফ্রি ট্রায়াল শুরু করুন",
     hero_cta2: "সাইন আপ ছাড়াই এখনই চেষ্টা করুন",
     hero_note: "কোনো কার্ড লাগবে না। চালিয়ে যেতে চাইলে তবেই bKash-এ পেমেন্ট করবেন।",
-    robot_label: "Robot Lab-এর ৩ডি রোবট আর্ম, একটি ব্লক তুলে অন্য পাশে রাখছে",
-    robot_chip: "Robot Lab-এর আর্ম, সরাসরি ৩ডিতে",
+    robot_label: "Robot Lab-এর ৩ডি রোবট আর্ম, একটি ব্লক তুলে অন্য পাশে রাখছে, আর ওপরে ড্রোন ল্যাবের একটি ড্রোন উড়ছে",
+    robot_chip: "Robot Lab-এর আর্ম ও ড্রোন, সরাসরি ৩ডিতে",
 
     // stats
     stats_label: "সংখ্যায় Ignite Lab",
