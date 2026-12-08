@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import { supabase } from '../lib/supabase';
@@ -80,7 +80,16 @@ export default function TaskPage() {
     fetchSubmissions();
   }, [taskId, user?.id]);
 
+  // on a phone the page scrolls: close the keyboard and show the output after Run or Submit
+  const outputRef = useRef(null);
+  function showOutput() {
+    if (!window.matchMedia('(max-width: 768px)').matches) return;
+    document.activeElement?.blur?.();
+    outputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   async function runCode() {
+    showOutput();
     setIsRunning(true);
     setOutput([]);
     setRightTab('output');
@@ -172,6 +181,7 @@ export default function TaskPage() {
   }
 
   async function submitCode() {
+    showOutput();
     if (!user) return;
     // One-attempt policy: only one submission per task per student
     if (existingSubmission) {
@@ -243,7 +253,7 @@ export default function TaskPage() {
   return (
     <div className="task-page" style={S.page}>
       {/* Header */}
-      <div style={S.header}>
+      <div className="tp-header" style={S.header}>
         <div style={S.headerLeft}>
           <Link to={level?.courses?.id ? `/courses/${level.courses.id}` : '/courses'} style={S.backLink}>← Back to Course</Link>
           <span style={S.title}>{task?.title || 'Loading...'}</span>
@@ -262,10 +272,10 @@ export default function TaskPage() {
       </div>
 
       {/* Split view */}
-      <div style={S.split}>
+      <div className="tp-split" style={S.split}>
         {/* Left: Task prompt + Editor */}
-        <div style={S.leftPanel}>
-          <div style={S.taskPrompt}>
+        <div className="tp-left" style={S.leftPanel}>
+          <div className="tp-prompt" style={S.taskPrompt}>
             <div style={S.promptTitle}>{task?.title}</div>
             <div style={S.promptText}>{task?.prompt}</div>
             {task?.expected_output && (
@@ -278,7 +288,7 @@ export default function TaskPage() {
               Language: <strong>{task?.language}</strong> · Points: <strong>{task?.points_value}</strong>
             </div>
           </div>
-          <div style={{ flex: 1, overflow: 'hidden' }}>
+          <div className="tp-editor" style={{ flex: 1, overflow: 'hidden' }}>
             <Editor
               height="100%"
               language={task?.language === 'python-data' ? 'python' : task?.language || 'python'}
@@ -298,7 +308,7 @@ export default function TaskPage() {
         </div>
 
         {/* Right: Output + Submissions */}
-        <div style={S.rightPanel}>
+        <div className="tp-right" ref={outputRef} style={S.rightPanel}>
           <div style={S.tabs}>
             <button
               style={rightTab === 'output' ? { ...S.tab, ...S.tabActive } : S.tab}
@@ -383,12 +393,14 @@ export default function TaskPage() {
 
       <style>{`
         @media (max-width: 768px) {
-          .task-page .split { flex-direction: column !important; }
-          .task-page .leftPanel { border-right: none !important; border-bottom: 1px solid var(--border) !important; min-height: 45vh; }
-          .task-page .rightPanel { width: 100% !important; min-height: 35vh; }
-          .task-page header { flex-wrap: wrap; gap: 8px; padding: 10px 16px !important; }
-          .task-page header > div:last-child { gap: 6px; }
-          .task-page .taskPrompt { max-height: 120px !important; padding: 12px !important; }
+          /* Phones: one column that scrolls (task, then code, then output) instead of the desktop split */
+          .task-page { height: auto !important; min-height: 100%; overflow: visible !important; }
+          .task-page .tp-header { flex-wrap: wrap; gap: 8px; padding: 10px 16px !important; position: sticky; top: 0; z-index: 5; }
+          .task-page .tp-split { flex-direction: column !important; overflow: visible !important; }
+          .task-page .tp-left { flex: none !important; border-right: none !important; }
+          .task-page .tp-prompt { max-height: none !important; padding: 14px 16px !important; }
+          .task-page .tp-editor { flex: none !important; height: 50vh; min-height: 280px; }
+          .task-page .tp-right { width: 100% !important; min-height: 240px; scroll-margin-top: 100px; }
         }
       `}</style>
     </div>
