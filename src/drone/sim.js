@@ -11,6 +11,7 @@ const TAKEOFF_Z = 1.0;
 const MIN_FLY_Z = 0.1;
 const MAX_ACC = 2.2; // m/s^2
 const MAX_CLIMB = 0.8; // m/s
+const VEL_MAX = 3; // m/s, the fastest velocity command
 const YAW_RATE = (100 * Math.PI) / 180; // rad/s
 const G = 9.81;
 export const ITEM = 0.1; // boxes and parcels are 10 cm cubes
@@ -46,6 +47,10 @@ export class Sim {
     this.spin = 0; // motor speed 0..1 (for the propellers)
     this.speed = 0.5; // m/s for horizontal moves
     this.battery = 100;
+    this.autoLandAt = 10; // % (the Industrial autopilot runs its own failsafes and sets this lower)
+    this.velCmd = null; // [vx, vy, vz] m/s in the room frame: velocity control instead of a target point
+    this.wind = [0, 0]; // m/s
+    this.maxClimb = MAX_CLIMB;
     this.time = 0;
     this.wait = 0;
     this.job = null; // { resolve, reject, kind }
@@ -56,6 +61,7 @@ export class Sim {
     const item = (id, color, p, held) => ({ id, color, held, p, v: [0, 0, 0], broke: false, onPad: null, dropZ: 0 });
     this.items = [];
     if (world.parcel) this.items.push(item("parcel", "brown", [this.p[0], this.p[1], -HANG], true));
+    for (let i = 1; i <= (world.parcels || 0); i++) this.items.push(item(`parcel${i}`, "brown", [this.p[0], this.p[1], -HANG], true));
     for (const b of world.items || []) {
       const it = item(b.id, b.color, [b.p[0], b.p[1], ITEM / 2], false);
       it.onPad = this.padAt(b.p[0], b.p[1])?.id || null;
@@ -193,8 +199,52 @@ export class Sim {
     this.speed = clamp(mps, 0.1, 1.0);
   }
 
+  // ---------------- commands without a job (the Industrial autopilot: they are accepted at once, and the
+  // program reads telemetry to see when the drone gets there, as with a real autopilot)
+  cmdTakeoff(alt) {
+    this.velCmd = null;
+    if (this.state === "landed") {
+      this.state = "spinup";
+      this.wait = 0.6;
+    }
+    this.target = { p: [this.p[0], this.p[1], alt], yaw: this.yaw };
+    this.events.flew = true;
+  }
+
+  cmdLand() {
+    this.velCmd = null;
+    if (this.state === "landed" || this.state === "crashed") return;
+    this.state = "landing";
+    this.target = { p: [this.p[0], this.p[1], 0], yaw: this.yaw };
+  }
+
+  /** Hover where the drone is now. */
+  cmdHold() {
+    this.velCmd = null;
+    if (this.state === "landing") this.state = "flying";
+    const p = this.p.slice();
+    if (p[2] < MIN_FLY_Z) p[2] = MIN_FLY_Z;
+    this.target = { p, yaw: this.yaw };
+  }
+
+  /** Fly to p (room frame, metres) and turn to yaw (radians). */
+  cmdPosition(p, yaw) {
+    this.velCmd = null;
+    if (this.state === "landing") this.state = "flying";
+    this.setTarget(p.slice());
+    this.target.yaw = yaw;
+  }
+
+  /** Fly at velocity v (room frame, m/s) and turn to yaw (radians). */
+  cmdVelocity(v, yaw) {
+    if (this.state === "landing") this.state = "flying";
+    this.velCmd = v.slice();
+    this.target.yaw = yaw;
+  }
+
   /** Stop whatever the drone is doing and hover where it is (the program was stopped). */
   halt(reason) {
+    this.velCmd = null;
     if (this.job) {
       const j = this.job;
       this.job = null;
@@ -290,7 +340,7 @@ export class Sim {
     if (motorsOn) {
       const sp = Math.hypot(this.v[0], this.v[1], this.v[2]);
       this.battery = Math.max(0, this.battery - dt * (0.22 + 0.12 * sp));
-      if (this.battery < 10 && this.state === "flying" && this.job?.kind !== "land") {
+      if (this.battery < this.autoLandAt && this.state === "flying" && this.job?.kind !== "land") {
         this.autoLand();
       }
     }
@@ -326,11 +376,26 @@ export class Sim {
     const eh = Math.hypot(e[0], e[1]);
     const vh = Math.min(this.speed, Math.sqrt(2 * MAX_ACC * 0.7 * eh), eh * 2.2);
     const vdes = eh > 1e-6 ? [(e[0] / eh) * vh, (e[1] / eh) * vh, 0] : [0, 0, 0];
-    const climb = landing ? 0.45 : MAX_CLIMB;
+    const climb = landing ? 0.45 : this.maxClimb;
     vdes[2] = clamp(e[2] * 2.2, -climb, climb);
-    if (landing && this.p[2] < 0.25) vdes[2] = Math.max(vdes[2], -0.25);
+    if (landing && this.p[2] < 0.25) vdes[2] = -0.2; // touch down at a steady, gentle speed
+    if (this.velCmd && !landing) {
+      // velocity control: fly at the commanded speed (limited), never into the floor
+      const [vx, vy, vz] = this.velCmd;
+      const h = Math.hypot(vx, vy), k = h > VEL_MAX ? VEL_MAX / h : 1;
+      vdes[0] = vx * k;
+      vdes[1] = vy * k;
+      vdes[2] = clamp(vz, -1.0, 1.5);
+      if (this.p[2] <= MIN_FLY_Z) vdes[2] = Math.max(vdes[2], 0);
+      this.target.p = this.p.slice();
+    }
     const acc = [0, 0, 0];
     for (let k = 0; k < 3; k++) acc[k] = clamp((vdes[k] - this.v[k]) * 4, -MAX_ACC, MAX_ACC);
+    // wind pushes the drone (air drag towards the wind's speed), with slow gusts
+    if (this.wind[0] || this.wind[1]) {
+      const gust = 1 + 0.35 * Math.sin(this.time * 0.9) + 0.15 * Math.sin(this.time * 2.3 + 2);
+      for (let k = 0; k < 2; k++) acc[k] += 0.6 * (this.wind[k] * gust - this.v[k]);
+    }
     // a little air: a slow wobble so hovering looks alive (small, so moves still close)
     const w = 0.04 * Math.sin(this.time * 1.7) + 0.03 * Math.sin(this.time * 2.9 + 1);
     acc[0] += w * 0.3;

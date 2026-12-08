@@ -13,13 +13,20 @@ import Icon from "../../components/Icon";
 import MissionsPanel from "./MissionsPanel";
 import CodePanel from "./CodePanel";
 import FlyPanel from "./FlyPanel";
+import ModePanel from "./ModePanel";
+import { TELLO_EXAMPLES, INDUSTRIAL_EXAMPLES } from "../../drone/examples";
 import "../robotlab/robotlab.css";
 import "./dronelab.css";
 
 const TABS = ["missions", "code", "fly"];
-const codeKey = (id) => `dronelab.code.${id}`;
+// Kids: the beginner API and missions. Tello: Tello SDK text commands. Industrial: async Python, MAVSDK style.
+const MODES = ["kids", "tello", "industrial"];
+const MODE_KEY = "dronelab.mode";
+const FIRST = { tello: TELLO_EXAMPLES[0].code, industrial: INDUSTRIAL_EXAMPLES[0].code };
+// kids keep one program per mission; Tello and Industrial keep one each
+const codeKey = (mode, id) => `dronelab.code.${mode === "kids" ? id : mode}`;
 const doneKey = (userId) => `dronelab.done.${userId || "anon"}`;
-const loadCode = (id) => localStorage.getItem(codeKey(id)) ?? MISSIONS.find((m) => m.id === id)?.starter ?? "";
+const loadCode = (mode, id) => localStorage.getItem(codeKey(mode, id)) ?? (mode === "kids" ? MISSIONS.find((m) => m.id === id)?.starter ?? "" : FIRST[mode]);
 
 export default function DroneLab({ taster = false }) {
   const { profile, isAdmin, isTeacher } = useAuth();
@@ -35,7 +42,8 @@ export default function DroneLab({ taster = false }) {
     const saved = localStorage.getItem("dronelab.mission");
     return taster || !MISSIONS.some((m) => m.id === saved) ? MISSIONS[0].id : saved;
   });
-  const [code, setCode] = useState(() => loadCode(missionId));
+  const [mode, setMode] = useState(() => (MODES.includes(localStorage.getItem(MODE_KEY)) ? localStorage.getItem(MODE_KEY) : "kids"));
+  const [code, setCode] = useState(() => loadCode(mode, missionId));
   const [done, setDone] = useState(() => new Set(JSON.parse(localStorage.getItem(doneKey(profile?.id)) || "[]")));
   const [justDone, setJustDone] = useState(false);
 
@@ -47,6 +55,7 @@ export default function DroneLab({ taster = false }) {
         const { DroneLab: Lab } = await import("../../drone/lab.js");
         if (!alive || !host.current) return;
         lab = new Lab(host.current, missionId, (s) => setSnap(s));
+        lab.setMode(mode);
         labRef.current = lab;
         if (import.meta.env.DEV) window.__droneLab = lab; // for testing in the browser console
       } catch (e) {
@@ -64,15 +73,24 @@ export default function DroneLab({ taster = false }) {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(codeKey(missionId), code);
-  }, [code, missionId]);
+    localStorage.setItem(codeKey(mode, missionId), code);
+  }, [code, missionId, mode]);
+
+  const chooseMode = (m) => {
+    if (m === mode || snap?.running) return;
+    setMode(m);
+    localStorage.setItem(MODE_KEY, m);
+    setCode(loadCode(m, missionId));
+    setTab(m === "kids" ? "missions" : "code");
+    labRef.current?.setMode(m);
+  };
 
   const chooseMission = useCallback(
     (id) => {
       if (taster && id !== MISSIONS[0].id) return;
       setMissionId(id);
       localStorage.setItem("dronelab.mission", id);
-      setCode(loadCode(id));
+      setCode(loadCode("kids", id));
       setJustDone(false);
       labRef.current?.setMission(id);
     },
@@ -111,7 +129,7 @@ export default function DroneLab({ taster = false }) {
     "--rl-txt": c.txt, "--rl-txt2": c.txtSec, "--rl-dim": c.txtDim, "--rl-input": c.input, "--rl-hover": c.hover,
   };
   const banner = snap?.crash
-    ? { tone: "danger", text: t("drone.err_crash", { what: t(`drone.crash_${snap.crash}`) }) }
+    ? { tone: "danger", text: snap.crash === "emergency" ? t("drone.err_emergency") : t("drone.err_crash", { what: t(`drone.crash_${snap.crash}`) }) }
     : snap?.warning
       ? { tone: "warn", text: t(`drone.${snap.warning}`) }
       : null;
@@ -126,7 +144,7 @@ export default function DroneLab({ taster = false }) {
         {snap?.running ? (
           <button className="rl-btn rl-btn-danger" onClick={() => lab?.stop()}>{t("drone.stop")}</button>
         ) : (
-          <button className="rl-btn rl-btn-primary" disabled={!lab} onClick={() => { setTab((x) => (x === "fly" ? "code" : x)); showStage(); lab?.run(code); }}>
+          <button className="rl-btn rl-btn-primary" disabled={!lab} onClick={() => { if (mode === "kids") setTab((x) => (x === "fly" ? "code" : x)); showStage(); lab?.run(code); }}>
             <Icon name="play" size={14} /> {t("drone.run")}
           </button>
         )}
@@ -144,7 +162,20 @@ export default function DroneLab({ taster = false }) {
               {snap.crash && <button className="rl-btn rl-btn-light" onClick={() => lab?.reset()}>{t("drone.reset")}</button>}
             </div>
           )}
-          {snap && (
+          {snap?.ned && (
+            <div className="rl-readout dl-readout dl-readout-ned" aria-label={t("drone.ned_label")}>
+              <span>{t("drone.r_north")}</span><b>{n(snap.ned.n.toFixed(2))}</b><em>m</em>
+              <span>{t("drone.r_east")}</span><b>{n(snap.ned.e.toFixed(2))}</b><em>m</em>
+              <span>{t("drone.r_down")}</span><b>{n(snap.ned.d.toFixed(2))}</b><em>m</em>
+              <span>{t("drone.r_yaw")}</span><b>{n(snap.ned.yaw)}</b><em>°</em>
+              <span>{t("drone.r_speed")}</span><b>{n(snap.ned.speed.toFixed(1))}</b><em>m/s</em>
+              <span>{t("drone.r_battery")}</span>
+              <b className={snap.battery < 25 ? "dl-low" : ""}>{n(snap.battery)}</b><em>%</em>
+              <span>{t("drone.r_mode")}</span><b className="dl-wide">{snap.ned.flightMode}</b>
+              <span>{t("drone.r_motors")}</span><b className="dl-wide">{t(snap.ned.armed ? "drone.armed" : "drone.disarmed")}</b>
+            </div>
+          )}
+          {snap && !snap.ned && (
             <div className="rl-readout dl-readout" aria-label={t("drone.title")}>
               <span>x</span><b>{n(snap.x)}</b><em>cm</em>
               <span>y</span><b>{n(snap.y)}</b><em>cm</em>
@@ -166,16 +197,25 @@ export default function DroneLab({ taster = false }) {
         </section>
 
         <aside className="rl-panel">
-          <nav className="rl-tabs" role="tablist">
+          <div className="rl-seg dl-modes" role="radiogroup" aria-label={t("drone.mode_label")}>
+            {MODES.map((m) => (
+              <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "is-on" : ""} disabled={!!snap?.running && mode !== m} onClick={() => chooseMode(m)}>
+                {t(`drone.mode_${m}`)}
+              </button>
+            ))}
+          </div>
+          {mode === "kids" && <nav className="rl-tabs" role="tablist">
             {TABS.map((x) => (
               <button key={x} role="tab" aria-selected={tab === x} className={`rl-tab ${tab === x ? "is-on" : ""}`} onClick={() => setTab(x)}>
                 {t(`drone.tab_${x}`)}
               </button>
             ))}
-          </nav>
+          </nav>}
           <div className="rl-panel-body">
-            {!snap || !lab ? (
+            {!snap || !lab || snap.mode !== mode ? (
               <p className="rl-muted">{t("drone.loading")}</p>
+            ) : mode !== "kids" ? (
+              <ModePanel key={mode} mode={mode} code={code} setCode={setCode} snap={snap} lab={lab} />
             ) : tab === "missions" ? (
               <MissionsPanel
                 missionId={missionId}

@@ -207,3 +207,30 @@ export function rng(seed) {
     return s / 4294967296;
   };
 }
+
+// Practice rooms for the Tello and Industrial modes (no goal to check: students fly the course's lab missions
+// and their own programs here).
+export const ROOMS = {
+  // Tello EDU mission pads: the drone starts on m1; m2 is 200 cm forward and 100 cm left of it
+  tello: {
+    id: "tello",
+    build: () => ({
+      room: ROOM,
+      pads: [{ id: "m1", p: [0, 0], r: 0.3, color: "yellow", label: "m1" }, { id: "m2", p: [2, 1], r: 0.3, color: "yellow", label: "m2" }],
+    }),
+    check: () => "practice",
+  },
+  // North is the lab's x, east its -y. Blue pad: 4 m north, 2 m east; green: 4 m north, 2 m west.
+  // The geofence (orange box) is 1 m inside the walls and 4.5 m high.
+  industrial: {
+    id: "industrial",
+    build: () => ({
+      room: { x: [-1.5, 7.5], y: [-4.5, 4.5], z: 5 },
+      pads: [HOME, { id: "blue", p: [4, -2], r: 0.3, color: "blue" }, { id: "green", p: [4, 2], r: 0.3, color: "green" }],
+      fence: { x: [-1, 7], y: [-4, 4], z: 4.5 },
+      parcels: 2,
+      ned: true,
+    }),
+    check: () => "practice",
+  },
+};

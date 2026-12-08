@@ -18,6 +18,18 @@
 .rl-dot:disabled { opacity: 0.35; cursor: not-allowed; }
 .dl .rl-console { max-height: 200px; }
 .dl .rl-seg button { text-transform: none; white-space: nowrap; }
+.dl-modes { flex-shrink: 0; margin: 10px 12px 0; }
+.dl-msg-reply { font-family: "JetBrains Mono", Consolas, monospace; color: var(--rl-ok); }
+.dl-msg-reply.is-bad { color: var(--rl-warn); }
+.dl-msg-warn { color: var(--rl-warn); }
+.dl-cmdhelp-wide div { grid-template-columns: 1fr; gap: 2px; }
+.dl-cmdhelp-wide code { white-space: pre-wrap; }
+.dl-tools { display: grid; gap: 8px; }
+.dl-flags { display: flex; flex-wrap: wrap; gap: 6px; }
+.dl-flag { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--rl-border); color: var(--rl-txt2); }
+.dl-flag.is-on { color: var(--rl-ok); border-color: var(--rl-ok); }
+.dl-readout-ned { grid-template-columns: auto 56px 24px auto 56px 24px; }
+.dl-readout .dl-wide { grid-column: span 2; text-align: left; }
 
 @media (max-width: 900px) {
   /* Phones: the page scrolls instead of squeezing the room and the panel into one screen, so the room

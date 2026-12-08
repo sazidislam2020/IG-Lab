@@ -6,7 +6,7 @@ import { hoopPosts, ITEM } from "./sim.js";
 import { makeDrone } from "./model.js";
 
 const w = (p) => new THREE.Vector3(p[0], p[2] ?? 0, -p[1]);
-const PAD_COLORS = { white: "#e5e7eb", red: "#ef4444", green: "#22c55e", blue: "#3b82f6" };
+const PAD_COLORS = { white: "#e5e7eb", red: "#ef4444", green: "#22c55e", blue: "#3b82f6", yellow: "#fbbf24" };
 
 function textSprite(text, color = "#ffffff", bg = null, size = 0.35) {
   const c = document.createElement("canvas");
@@ -129,6 +129,7 @@ export class DroneView {
     this.room.clear();
     this.things.clear();
     const R = world.room;
+    this.bigRoom = R.x[1] - R.x[0] > 8;
     const W = R.x[1] - R.x[0], D = R.y[1] - R.y[0];
     const cx = (R.x[0] + R.x[1]) / 2, cy = (R.y[0] + R.y[1]) / 2;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: "#4b5563", roughness: 0.95 }));
@@ -151,14 +152,16 @@ export class DroneView {
     edges.position.copy(box.position);
     this.room.add(edges);
     // axis arrows at home: x forward (red), y left (green)
-    const o = w([0, 0, 0.01]);
-    this.room.add(new THREE.ArrowHelper(w([1, 0, 0]).normalize(), o, 0.6, "#ef4444", 0.1, 0.05));
-    this.room.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), o, 0.6, "#22c55e", 0.1, 0.05));
-    const xs = textSprite("x", "#ef4444", null, 0.22); xs.position.copy(w([0.72, 0, 0.05])); this.room.add(xs);
-    const ys = textSprite("y", "#22c55e", null, 0.22); ys.position.copy(w([0, 0.72, 0.05])); this.room.add(ys);
+    if (!world.ned) {
+      const o = w([0, 0, 0.01]);
+      this.room.add(new THREE.ArrowHelper(w([1, 0, 0]).normalize(), o, 0.6, "#ef4444", 0.1, 0.05));
+      this.room.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), o, 0.6, "#22c55e", 0.1, 0.05));
+      const xs = textSprite("x", "#ef4444", null, 0.22); xs.position.copy(w([0.72, 0, 0.05])); this.room.add(xs);
+      const ys = textSprite("y", "#22c55e", null, 0.22); ys.position.copy(w([0, 0.72, 0.05])); this.room.add(ys);
+    }
 
     for (const p of world.pads || []) {
-      const g = floorDisc(PAD_COLORS[p.color] || "#e5e7eb", p.r, p.id === "home" ? "H" : "");
+      const g = floorDisc(PAD_COLORS[p.color] || "#e5e7eb", p.r, p.label || (p.id === "home" ? "H" : ""));
       g.position.copy(w([p.p[0], p.p[1], 0]));
       this.things.add(g);
     }
@@ -183,6 +186,22 @@ export class DroneView {
       s.position.copy(w([h.p[0], h.p[1], h.p[2] + h.r + 0.18]));
       this.things.add(s);
     });
+    // Industrial mode: the geofence, and the NED axes (north, east; down points into the floor)
+    if (world.fence) {
+      const f = world.fence;
+      const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(f.x[1] - f.x[0], f.z, f.y[1] - f.y[0]));
+      const fence = new THREE.LineSegments(geo, new THREE.LineDashedMaterial({ color: "#f97316", dashSize: 0.25, gapSize: 0.15 }));
+      fence.computeLineDistances();
+      fence.position.copy(w([(f.x[0] + f.x[1]) / 2, (f.y[0] + f.y[1]) / 2, f.z / 2]));
+      this.things.add(fence);
+    }
+    if (world.ned) {
+      const o = w([0, 0, 0.02]);
+      this.things.add(new THREE.ArrowHelper(w([1, 0, 0]).normalize(), o, 1.2, "#f97316", 0.16, 0.08));
+      this.things.add(new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), o, 1.2, "#38bdf8", 0.16, 0.08));
+      const ns = textSprite("N", "#ffffff", "#f97316", 0.24); ns.position.copy(w([1.4, 0, 0.1])); this.things.add(ns);
+      const es = textSprite("E", "#ffffff", "#38bdf8", 0.24); es.position.copy(w([0, -1.4, 0.1])); this.things.add(es);
+    }
     const brick = new THREE.MeshStandardMaterial({ color: "#a16207", roughness: 0.9 });
     for (const b of world.boxes || []) this.things.add(this.boxMesh(b, brick));
     this.resetCamera();
@@ -235,8 +254,14 @@ export class DroneView {
 
   resetCamera() {
     const narrow = this.camera.aspect < 1; // phones: closer in, more from behind
-    this.camera.position.copy(w(narrow ? [-2.4, -1.6, 2.6] : [-1.6, -3.2, 2.6]));
-    this.controls.target.copy(w(narrow ? [1.2, 0, 0.4] : [1.8, 0, 0.5]));
+    if (this.bigRoom) {
+      // the Industrial room is bigger: stand further back and higher
+      this.camera.position.copy(w(narrow ? [-4.6, -1.2, 7.4] : [-3.2, -6.0, 4.6]));
+      this.controls.target.copy(w(narrow ? [1.6, 0, -0.4] : [3.0, 0, 0.8]));
+    } else {
+      this.camera.position.copy(w(narrow ? [-2.4, -1.6, 2.6] : [-1.6, -3.2, 2.6]));
+      this.controls.target.copy(w(narrow ? [1.2, 0, 0.4] : [1.8, 0, 0.5]));
+    }
     this.controls.update();
   }
 

@@ -102,7 +102,12 @@ export async function runPython(code, api, { onPrint, shouldStop, idleLimitMs = 
   };
 
   try {
-    await Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true), { "*": onYield });
+    // any wait (a drone command, time.sleep) counts as the program doing something
+    const onPromise = (r) => r.data.promise.then(
+      (v) => { lastCommand = Date.now(); r.data.result = v; return r.resume(); },
+      (e) => { lastCommand = Date.now(); r.data.error = e; return r.resume(); }
+    );
+    await Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, code, true), { "Sk.promise": onPromise, "*": onYield });
     return { ok: true };
   } catch (e) {
     if (e instanceof Halt) return { ok: false, halted: e.reason };
@@ -115,7 +120,7 @@ export async function runPython(code, api, { onPrint, shouldStop, idleLimitMs = 
 }
 
 // JS errors from drone commands become Python RuntimeErrors carrying the i18n key.
-function toPy(Sk, e) {
+export function toPy(Sk, e) {
   if (e instanceof Halt) return e;
   if (e && e.key) {
     const err = new Sk.builtin.RuntimeError("__drone__:" + e.key + ":" + JSON.stringify(e.vars || {}));
@@ -124,9 +129,9 @@ function toPy(Sk, e) {
   return new Sk.builtin.RuntimeError(String(e?.message || e));
 }
 
-function describe(Sk, e) {
+export function describe(Sk, e) {
   if (e instanceof Halt) return { halt: e.reason };
-  let type = "Error", message = String(e), line = null;
+  let type = "Error", message = String(e), line = null, lines = null;
   if (e instanceof Sk.builtin.BaseException) {
     type = e.tp$name;
     const args = e.args?.v || [];
@@ -135,14 +140,15 @@ function describe(Sk, e) {
     message = String(message);
     const tb = e.traceback || [];
     if (tb.length) line = tb[0].lineno;
+    lines = tb.map((t) => ({ file: t.filename, line: t.lineno }));
   }
-  if (message === "__idle__") return { type: "idle", message: "", line };
+  if (message === "__idle__") return { type: "idle", message: "", line, lines };
   if (message.startsWith("__drone__:")) {
     const [, key, vars] = message.match(/^__drone__:([^:]+):(.*)$/) || [];
     if (key === "halt") return { halt: "stopped" };
     let v = {};
     try { v = JSON.parse(vars); } catch { /* keep empty */ }
-    return { type: "drone", key, vars: v, line };
+    return { type: "drone", key, vars: v, line, lines };
   }
-  return { type, message, line };
+  return { type, message, line, lines };
 }
