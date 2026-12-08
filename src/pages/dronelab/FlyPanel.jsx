@@ -51,9 +51,9 @@ export default function FlyPanel({ lab, snap, onUseCode }) {
         {btn(t("drone.fly_turn_left"), "turn_left", angle, flying)}
         {btn(t("drone.fly_up"), "up", step, flying)}
         {btn(t("drone.fly_turn_right"), "turn_right", angle, flying)}
-        <span />
+        {btn(t("drone.fly_pick"), "pick", null, flying && !snap.holding)}
         {btn(t("drone.fly_down"), "down", step, flying)}
-        <span />
+        {btn(t("drone.fly_drop"), "drop", null, flying && snap.holding)}
       </div>
       <p className="rl-help">{t("drone.fly_not_counted")}</p>
       <div className="rl-console" ref={box} aria-live="polite">

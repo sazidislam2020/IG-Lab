@@ -14,7 +14,18 @@ MISSION = {
     1: "Mission 1, Take off and land", 2: "Mission 2, Fly a square", 3: "Mission 3, Shapes with loops",
     4: "Mission 4, Through the hoops", 5: "Mission 5, Stop before the wall", 6: "Mission 6, Deliver the parcel",
     7: "Mission 7, Find the red pad", 8: "Mission 8, the final course",
+    9: "Mission 9, Pick and place", 10: "Mission 10, Sort the boxes",
 }
+
+
+def extra(n):
+    """The extra lab challenge a week gained in 0036 (pick and drop)."""
+    return f"Extra challenge: {MISSION[n]}, with pick() and drop()."
+
+
+def added(task):
+    """A task added after 0035 went live: 0035 skips it, 0036 adds it (build.py)."""
+    return dict(task, added=36)
 
 
 def lab(n):
@@ -46,6 +57,16 @@ DRONE = dict(
         "no experience needed and no drone to buy: every flight happens in the drone lab in your browser. "
         "8 weeks: one live online class, three graded tasks and one lab mission each week."
     ),
+    # 0036 (pick and drop): these replace description and the outcome list, but only while they still hold
+    # the 0035 text, so edits made in Admin -> Courses are kept.
+    description_36=(
+        "Program a drone in Python, from first takeoff to an obstacle course. For class 6 to 8 (ages 11 to 14), "
+        "no experience needed and no drone to buy: every flight happens in the drone lab in your browser. "
+        "8 weeks: one live online class, graded tasks and one lab mission each week, plus extra challenges "
+        "where the drone picks up boxes and sorts them."
+    ),
+    outcomes_36_after="Use x and y coordinates to deliver a parcel and measure a route",
+    outcome_36="Pick up boxes with pick() and drop(), and sort them by colour",
     live_minutes=60,
     weeks=[
         dict(
@@ -205,6 +226,7 @@ DRONE = dict(
             topics=["x forward, y left, z up", "fly_to(x, y, z)", "Straight-line distance", "Measuring a route",
                     "Dropping a parcel safely"],
             live_note=lab(6),
+            extra_note=extra(9),
             tasks=[
                 T("Straight to the pad", 30,
                   "The blue pad is at x = 300, y = 150. Print the command fly_to(300, 150, 100), then the "
@@ -230,6 +252,16 @@ DRONE = dict(
                   'heights = [120, 70, 40]\nfor h in heights:\n    if h > 70:\n        print(f"{h} cm: breaks")\n'
                   '    else:\n        print(f"{h} cm: safe")\n',
                   "120 cm: breaks\n70 cm: safe\n40 cm: safe"),
+                added(T("Pick-up plan", 30,
+                  "The drone moves every box to the green pad at x = 300, y = 100. It can only pick a box up from "
+                  "low down, so it flies at 40 cm. For each box print fly_to(x, y, 40), pick(), "
+                  "fly_to(300, 100, 40) and drop(). Then print land() and Boxes moved: 2.",
+                  "boxes = [(100, 0), (200, -50)]\n# Print the plan for every box, then land() and the count\n",
+                  'boxes = [(100, 0), (200, -50)]\nfor x, y in boxes:\n    print(f"fly_to({x}, {y}, 40)")\n'
+                  '    print("pick()")\n    print("fly_to(300, 100, 40)")\n    print("drop()")\n'
+                  'print("land()")\nprint(f"Boxes moved: {len(boxes)}")\n',
+                  "fly_to(100, 0, 40)\npick()\nfly_to(300, 100, 40)\ndrop()\n"
+                  "fly_to(200, -50, 40)\npick()\nfly_to(300, 100, 40)\ndrop()\nland()\nBoxes moved: 2")),
             ],
         ),
         dict(
@@ -268,6 +300,7 @@ DRONE = dict(
             topics=["def: your own commands", "Inputs (parameters) and return values",
                     "Breaking a big flight into small parts", "Planning on paper first", "The final course"],
             live_note=lab(8),
+            extra_note=extra(10),
             boss=True,
             tasks=[
                 T("Square function", 30,
@@ -299,6 +332,21 @@ DRONE = dict(
                   "total = plan([(300, 0), (300, 150), (0, 150), (0, 0)], 100)\nprint(f\"Total: {total} cm\")\n",
                   "fly_to(300, 0, 100)\nfly_to(300, 150, 100)\nfly_to(0, 150, 100)\nfly_to(0, 0, 100)\nland()\n"
                   "Total: 900 cm"),
+                added(T("Sorting plan", 40,
+                  "Red boxes go to the red pad at (100, 150) and blue boxes to the blue pad at (200, 150). Write "
+                  "deliver(colour, x, y): it prints fly_to(x, y, 40) and pick(), then uses if to fly to the pad of "
+                  "that colour at 40 cm, and prints drop(). Call it for every box, then print land().",
+                  'boxes = [("red", 100, 0), ("blue", 200, 0), ("red", 300, 0)]\n\n'
+                  "def deliver(colour, x, y):\n    # pick the box up, fly to its pad, drop it\n    pass\n\n"
+                  "# call deliver for every box, then print land()\n",
+                  'boxes = [("red", 100, 0), ("blue", 200, 0), ("red", 300, 0)]\n\n'
+                  'def deliver(colour, x, y):\n    print(f"fly_to({x}, {y}, 40)")\n    print("pick()")\n'
+                  '    if colour == "red":\n        print("fly_to(100, 150, 40)")\n    else:\n'
+                  '        print("fly_to(200, 150, 40)")\n    print("drop()")\n\n'
+                  'for colour, x, y in boxes:\n    deliver(colour, x, y)\nprint("land()")\n',
+                  "fly_to(100, 0, 40)\npick()\nfly_to(100, 150, 40)\ndrop()\n"
+                  "fly_to(200, 0, 40)\npick()\nfly_to(200, 150, 40)\ndrop()\n"
+                  "fly_to(300, 0, 40)\npick()\nfly_to(100, 150, 40)\ndrop()\nland()")),
             ],
         ),
     ],

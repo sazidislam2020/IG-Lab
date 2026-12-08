@@ -13,6 +13,11 @@ const MAX_ACC = 2.2; // m/s^2
 const MAX_CLIMB = 0.8; // m/s
 const YAW_RATE = (100 * Math.PI) / 180; // rad/s
 const G = 9.81;
+export const ITEM = 0.1; // boxes and parcels are 10 cm cubes
+const HANG = 0.12; // a carried box hangs this far under the drone's centre
+const PICK_Z = 0.45; // pick() works from 45 cm high or lower
+const PICK_R = 0.15; // and with the box within 15 cm of straight below
+const BREAK_Z = 0.75; // dropped from higher than this (drone height), a box breaks
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -47,7 +52,15 @@ export class Sim {
     this.crash = null;
     this.warning = "";
     this.tilt = [0, 0]; // pitch, roll for drawing
-    this.parcel = world.parcel ? { held: true, p: null, v: [0, 0, 0], broke: false, onPad: null, dropZ: 0 } : null;
+    // things to carry: the parcel starts on the hook; boxes stand on the floor until pick()
+    const item = (id, color, p, held) => ({ id, color, held, p, v: [0, 0, 0], broke: false, onPad: null, dropZ: 0 });
+    this.items = [];
+    if (world.parcel) this.items.push(item("parcel", "brown", [this.p[0], this.p[1], -HANG], true));
+    for (const b of world.items || []) {
+      const it = item(b.id, b.color, [b.p[0], b.p[1], ITEM / 2], false);
+      it.onPad = this.padAt(b.p[0], b.p[1])?.id || null;
+      this.items.push(it);
+    }
     this.events = { maxZ: 0, flew: false, markers: [], hoops: [], landings: [], byCode: false, crashed: false };
     this.trail = [];
     this.prev = this.p.slice();
@@ -55,6 +68,16 @@ export class Sim {
 
   get flying() {
     return this.state === "flying" || this.state === "spinup" || this.state === "landing";
+  }
+
+  /** The parcel (mission 6), or null. */
+  get parcel() {
+    return this.items.find((i) => i.id === "parcel") || null;
+  }
+
+  /** What the drone is carrying, or null. */
+  get held() {
+    return this.items.find((i) => i.held) || null;
   }
 
   get busy() {
@@ -140,13 +163,28 @@ export class Sim {
     });
   }
 
+  /** Hook the box straight below: from 45 cm high or lower, nothing already carried. */
+  pick() {
+    return this.start("pick", () => {
+      this.needFlying();
+      if (this.held) throw new DroneError("err_holding");
+      const below = this.items.find((i) => !i.held && i.p[2] <= ITEM / 2 + 0.01 && Math.hypot(i.p[0] - this.p[0], i.p[1] - this.p[1]) <= PICK_R);
+      if (!below) throw new DroneError("err_nothing_below");
+      if (this.p[2] > PICK_Z) throw new DroneError("err_pick_high", { max: 40 }); // 45 inside, so a small wobble at 40 is fine
+      below.held = true;
+      below.onPad = null;
+      this.wait = 0.5;
+    });
+  }
+
   drop() {
     return this.start("drop", () => {
-      if (!this.parcel || !this.parcel.held) throw new DroneError("err_no_parcel");
-      this.parcel.held = false;
-      this.parcel.p = [this.p[0], this.p[1], this.p[2] - 0.12];
-      this.parcel.v = this.v.slice();
-      this.parcel.dropZ = this.p[2];
+      const it = this.held;
+      if (!it) throw new DroneError("err_no_parcel");
+      it.held = false;
+      it.p = [this.p[0], this.p[1], this.p[2] - HANG];
+      it.v = this.v.slice();
+      it.dropZ = this.p[2];
       this.wait = 0.3;
     });
   }
@@ -209,6 +247,9 @@ export class Sim {
   colorBelow() {
     if (!this.flying && this.state !== "landed") return "none";
     if (this.p[2] > 2.0) return "none";
+    // a box on the floor shows its own colour
+    const box = this.items.find((i) => !i.held && i.p[2] <= ITEM / 2 + 0.01 && Math.hypot(i.p[0] - this.p[0], i.p[1] - this.p[1]) <= PICK_R);
+    if (box) return box.color;
     const pad = this.padAt(this.p[0], this.p[1]);
     return pad ? pad.color : "none";
   }
@@ -239,7 +280,7 @@ export class Sim {
         if (this.p[2] < 0.04) { this.p[2] = 0.04; this.v = [0, 0, 0]; }
       }
       this.spin = Math.max(0, this.spin - dt * 2);
-      this.stepParcel(dt);
+      this.stepItems(dt);
       return;
     }
 
@@ -261,13 +302,13 @@ export class Sim {
 
     if (this.state === "flying" || this.state === "landing") this.control(dt);
 
-    // hold timers (hover, drop)
-    if (this.job && (this.job.kind === "hover" || this.job.kind === "drop")) {
+    // hold timers (hover, pick, drop)
+    if (this.job && (this.job.kind === "hover" || this.job.kind === "pick" || this.job.kind === "drop")) {
       this.wait -= dt;
       if (this.wait <= 0) this.finish();
     }
 
-    this.stepParcel(dt);
+    this.stepItems(dt);
     this.events.maxZ = Math.max(this.events.maxZ, this.p[2]);
     this.checkWorld(prev);
     if (this.time - (this.lastTrail || 0) > 0.05 && this.flying) {
@@ -341,23 +382,24 @@ export class Sim {
     this.job = { kind: "land", resolve: () => {}, reject: () => {} };
   }
 
-  stepParcel(dt) {
-    const pc = this.parcel;
-    if (!pc) return;
-    if (pc.held) {
-      pc.p = [this.p[0], this.p[1], this.p[2] - 0.12];
-      return;
-    }
-    if (pc.p[2] > 0.06) {
-      pc.v[2] -= G * dt;
-      for (let k = 0; k < 2; k++) pc.v[k] *= 1 - dt * 0.8;
-      for (let k = 0; k < 3; k++) pc.p[k] += pc.v[k] * dt;
-      if (pc.p[2] <= 0.06) {
-        pc.p[2] = 0.06;
-        pc.broke = pc.dropZ > 0.75;
-        const pad = this.padAt(pc.p[0], pc.p[1]);
-        pc.onPad = pad ? pad.id : null;
-        pc.v = [0, 0, 0];
+  stepItems(dt) {
+    const rest = ITEM / 2;
+    for (const pc of this.items) {
+      if (pc.held) {
+        pc.p = [this.p[0], this.p[1], this.p[2] - HANG];
+        continue;
+      }
+      if (pc.p[2] > rest) {
+        pc.v[2] -= G * dt;
+        for (let k = 0; k < 2; k++) pc.v[k] *= 1 - dt * 0.8;
+        for (let k = 0; k < 3; k++) pc.p[k] += pc.v[k] * dt;
+        if (pc.p[2] <= rest) {
+          pc.p[2] = rest;
+          pc.broke = pc.broke || pc.dropZ > BREAK_Z;
+          const pad = this.padAt(pc.p[0], pc.p[1]);
+          pc.onPad = pad ? pad.id : null;
+          pc.v = [0, 0, 0];
+        }
       }
     }
   }
@@ -369,7 +411,8 @@ export class Sim {
     this.events.crashed = true;
     this.v = [this.v[0] * -0.3, this.v[1] * -0.3, Math.min(0, this.v[2])];
     this.tilt = [0.6, 0.4];
-    if (this.parcel?.held) { this.parcel.held = false; this.parcel.v = [0, 0, 0]; this.parcel.dropZ = this.p[2]; }
+    const held = this.held;
+    if (held) { held.held = false; held.v = [0, 0, 0]; held.dropZ = this.p[2]; }
     if (this.job) {
       const j = this.job;
       this.job = null;

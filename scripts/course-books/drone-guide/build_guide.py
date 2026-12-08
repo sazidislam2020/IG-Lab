@@ -307,6 +307,10 @@ CH = [
              "import math\nprint(round(math.hypot(300, 150), 1))"),
             ("Dropping safely",
              ["`drop()` lets go of the parcel. From higher than 70 cm it breaks. Fly low over the pad first."], None),
+            ("Picking up",
+             ["`pick()` lowers a line and hooks the box under the drone. The drone must be 40 cm high or lower, "
+              "right above the box. `holding()` is True while the drone carries something."],
+             "takeoff()\nfly_to(150, 0, 40)\npick()\nprint(holding())\nfly_to(300, 100, 60)\ndrop()\nland()"),
         ],
         walk=["The blue pad is 300 cm forward and 150 cm to the left.", "Fly there, go down to 70 cm or lower, and drop.",
               "Fly home and land on H.", "The parcel must land on the blue pad, unbroken."],
@@ -316,6 +320,11 @@ CH = [
                ("Where is (0, 0)?", "The home pad."),
                ("What happens to a parcel dropped from 100 cm?", "It breaks (above 70 cm).")],
         mistakes=["Mixing up x and y: x is forward first, then y left.", "Dropping before going down."],
+        extra=dict(mission="pickup", title="Pick and place",
+                   walk=["A yellow box is 150 cm ahead on the floor. The green pad is at (300, 100).",
+                         "Fly low over the box (40 cm or lower) and `pick()` it up.",
+                         "Carry it to the green pad and drop it from 70 cm or lower.",
+                         "Fly home and land on H."]),
     ),
     dict(
         mission="colors", fig="pads",
@@ -371,6 +380,12 @@ CH = [
                ("What does `return` do?", "Gives an answer back to the line that called the function.")],
         mistakes=["Calling the function before the `def` lines: define first, then use.",
                   "Changing height right inside a hoop or above the wall's edge."],
+        extra=dict(mission="sort", title="Sort the boxes",
+                   walk=["Two boxes sit 100 and 200 cm ahead. One is red, one is blue, and they swap every run.",
+                         "The red pad is at (100, 150), the blue pad at (200, 150).",
+                         "Write a function that flies low over a box, reads `color_below()`, picks it up and uses "
+                         "`if` to take it to the pad of its own colour.",
+                         "Call it for both boxes, then fly home and land on H."]),
     ),
 ]
 
@@ -391,7 +406,8 @@ COMMANDS = [
     ("forward(cm)  back(cm)", "Fly forward or back, the way the nose points."), ("left(cm)  right(cm)", "Fly sideways."),
     ("up(cm)  down(cm)", "Climb or sink."), ("turn_left(deg)  turn_right(deg)", "Turn on the spot."),
     ("fly_to(x, y, z)", "Fly straight to a point: cm forward, cm left, height."), ("hover(seconds)", "Wait in the air."),
-    ("drop()", "Let go of the parcel."), ("set_speed(cm_per_s)", "10 to 100 (50 to start)."),
+    ("pick()", "Pick up the box below (40 cm high or lower)."),
+    ("drop()", "Let go of what the drone carries."), ("holding()", "True while the drone carries something."), ("set_speed(cm_per_s)", "10 to 100 (50 to start)."),
     ("height()", "Height above the floor, in cm."), ("distance_ahead()", "cm to the nearest thing in front."),
     ("color_below()", "\"red\", \"green\", \"blue\", \"white\" or \"none\"."), ("position()", "[x, y] in cm from the home pad."),
     ("heading()", "Direction in degrees; 0 is the start direction."), ("battery()", "Battery left, in %."),
@@ -402,7 +418,7 @@ CLASS_PLAN = [
     ("5-20", "New idea", "Teach the chapter's idea with a live demo in the drone lab (share your screen)."),
     ("20-40", "Fly the mission", "Students fly the week's mission. Ask early finishers to help others or try a Try this."),
     ("40-55", "First task", "Do the first graded task together; students start the second."),
-    ("55-60", "Wrap up", "Three Check yourself questions. Homework: finish the three graded tasks."),
+    ("55-60", "Wrap up", "Three Check yourself questions. Homework: finish the week's graded tasks."),
 ]
 
 TEACHER_NOTES = [
@@ -424,6 +440,18 @@ def tasks_html(week):
         rows.append(f'<div class="task"><div class="tn">{i}</div><div><h4>{e(t["title"])} <span>{t["points"]} points</span></h4>'
                     f'<p>{ic(t["prompt"])}</p></div></div>')
     return "".join(rows)
+
+
+EXTRA_NUMBER = {"pickup": 9, "sort": 10}
+
+
+def extra_html(ch):
+    x = ch.get("extra")
+    if not x:
+        return ""
+    walk = "".join(f"<li>{ic(s)}</li>" for s in x["walk"])
+    return (f'<div class="mission extra"><div class="m-tag">Extra challenge in the lab</div>'
+            f'<h3>Mission {EXTRA_NUMBER[x["mission"]]}: {e(x["title"])}</h3><ol>{walk}</ol></div>')
 
 
 def chapter(n, ch, week):
@@ -451,6 +479,7 @@ def chapter(n, ch, week):
   {secs}
   <div class="figure">{fig}</div>
   <div class="mission"><div class="m-tag">Fly it in the lab</div><h3>Mission {n}: {e(mission_title)}</h3><ol>{walk}</ol></div>
+  {extra_html(ch)}
   <div class="tasks"><h3>This week's graded tasks</h3><p class="small">Write them in the course's task page and press Submit. The grader checks what your program prints, so match the text exactly.</p>{tasks_html(week)}</div>
   <div class="two">
     <div class="box try"><h3>Try this</h3><ul>{tryit}</ul></div>
@@ -469,6 +498,8 @@ def build():
     notes = "".join(f'<tr><td>Week {i}</td><td>{e(w["title"])}</td><td>{e(nn)}</td></tr>' for i, (w, nn) in enumerate(zip(weeks, TEACHER_NOTES), start=1))
     answers = "".join(f'<div class="ans"><h4>Mission {i}: {e(w["title"])}</h4>{code(SOLUTIONS[ch["mission"]])}</div>'
                       for i, (w, ch) in enumerate(zip(weeks, CH), start=1))
+    answers += "".join(f'<div class="ans"><h4>Mission {EXTRA_NUMBER[ch["extra"]["mission"]]}: {e(ch["extra"]["title"])} '
+                       f'(extra)</h4>{code(SOLUTIONS[ch["extra"]["mission"]])}</div>' for ch in CH if ch.get("extra"))
     check_ans = "".join(f'<li><b>Week {i}.</b> ' + " ".join(f"{ic(q)} <i>{ic(a)}</i>" for q, a in ch["check"]) + "</li>"
                         for i, ch in enumerate(CH, start=1))
     chapters = "".join(chapter(i, ch, w) for i, (ch, w) in enumerate(zip(CH, weeks), start=1))
@@ -483,7 +514,7 @@ def build():
   <p class="kicker">Course 4 &nbsp;·&nbsp; Beginner &nbsp;·&nbsp; Class 6 to 8</p>
   <h1>Drone Coding</h1>
   <p class="sub">Program a drone in Python, from first takeoff to an obstacle course.</p>
-  <p class="meta">Guide book &nbsp;·&nbsp; 8 weeks &nbsp;·&nbsp; {total_tasks} graded tasks &nbsp;·&nbsp; 8 lab missions</p>
+  <p class="meta">Guide book &nbsp;·&nbsp; 8 weeks &nbsp;·&nbsp; {total_tasks} graded tasks &nbsp;·&nbsp; 10 lab missions</p>
 </section>
 
 <section class="page-section">
@@ -497,8 +528,8 @@ def build():
     <li><a href="#teachers"><span>End</span>For teachers and parents</a></li>
   </ol>
   <div class="box welcome"><h3>Welcome, pilot</h3><p>In eight weeks you will write the programs that fly a drone: take off,
-  fly shapes, climb through hoops, stop before walls, deliver a parcel, search for a landing pad and finish an obstacle
-  course. You don't need to buy a drone or install anything. Every flight happens in the Ignite Lab drone lab, in your
+  fly shapes, climb through hoops, stop before walls, deliver a parcel, pick up and sort boxes, search for a landing pad and finish an
+  obstacle course. You don't need to buy a drone or install anything. Every flight happens in the Ignite Lab drone lab, in your
   browser, where a crash costs nothing. The Python you learn is real Python, the same language used to program real
   classroom drones.</p></div>
 </section>
@@ -550,7 +581,7 @@ def build():
 <section class="page-section" id="glossary">
   <h2 class="plain">Words in English and Bangla</h2>
   <table class="cmds"><thead><tr><th>English</th><th>বাংলা</th><th>Meaning</th></tr></thead><tbody>{glossary}</tbody></table>
-  <div class="box welcome"><h3>You finished the course</h3><p>Fly all eight missions and pass the graded tasks to earn the
+  <div class="box welcome"><h3>You finished the course</h3><p>Fly all eight missions (and the two extra challenges, if you like) and pass the graded tasks to earn the
   course certificate. Then design your own course: pick a shape, a delivery route or a search, plan it on paper, and
   show it to your class.</p></div>
 </section>
@@ -632,6 +663,8 @@ td.bn { font-family: "Noto Sans Bengali", sans-serif; }
 .learn ul { margin: 4px 0 0; }
 .mission { background: #FFF4EC; border-left: 4px solid #FF6B2B; border-radius: 6px; padding: 10px 14px; margin: 12px 0; break-inside: avoid; }
 .mission h3 { margin: 0 0 6px; }
+.mission.extra { background: #F0F9FF; border-left-color: #0284C7; }
+.mission.extra .m-tag { color: #0369A1; }
 .m-tag { color: #C2410C; font-weight: 600; font-size: 9pt; }
 .tasks { }
 .task { display: flex; gap: 10px; border: 1px solid #E4E4E7; border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; break-inside: avoid; }

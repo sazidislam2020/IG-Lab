@@ -1,7 +1,7 @@
 // The drone lab's missions: each builds its room (pads, markers, hoops, walls) and checks the flight.
 // Positions are metres from the home pad (x forward, y left, z up). Titles and texts are in
 // i18n/strings/drone.js under m_<id>_*. A mission counts only when a program flew it (Run in Code).
-import { DRONE_R } from "./sim.js";
+import { DRONE_R, ITEM } from "./sim.js";
 
 const ROOM = { x: [-1.5, 5.5], y: [-2.5, 2.5], z: 3 };
 const HOME = { id: "home", p: [0, 0], r: 0.3, color: "white" };
@@ -124,6 +124,72 @@ export const MISSIONS = [
       !uses(code, /\bdef\s+\w+\s*\(/) ? "need_function" : !inOrder(sim.events.hoops, 2) ? "need_hoops" : !landedOn(sim, "finish") ? "need_land_finish" : null,
     starter:
       "# Mission 8: hoop, wall (160 cm high), hoop, then land on the green pad.\n# Write at least one function of your own.\ndef hop_over(height):\n    up(height)\n    forward(60)\n    down(height)\n\ntakeoff()\n# ...plan your route here\n\nland()\n",
+  },
+  // ---- extra challenges: pick() and drop()
+  {
+    id: "pickup",
+    concept: "coordinates",
+    build: () => ({
+      room: ROOM,
+      pads: [HOME, { id: "target", p: [3, 1], r: 0.3, color: "green" }],
+      items: [{ id: "box", p: [1.5, 0], color: "yellow" }],
+    }),
+    check: (sim, code) => {
+      if (!uses(code, /\bpick\s*\(/)) return "need_pick";
+      const box = sim.items.find((i) => i.id === "box");
+      if (!box || box.held || box.p[2] > ITEM) return "need_drop_box";
+      if (box.broke) return "need_drop_low";
+      if (box.onPad !== "target") return "need_box_green";
+      return landedOn(sim, "home") ? null : "need_land_home";
+    },
+    starter:
+      `# Extra challenge 1: the yellow box is 150 cm ahead. Put it on the green pad
+# (300 cm forward, 100 cm left), then land on the H pad.
+# pick() works from 40 cm high or lower; drop from 70 cm or lower.
+takeoff()
+fly_to(150, 0, 40)
+pick()
+# ...carry on here
+
+land()
+`,
+  },
+  {
+    id: "sort",
+    concept: "functions",
+    build: (rand) => {
+      const colors = rand() < 0.5 ? ["red", "blue"] : ["blue", "red"];
+      return {
+        room: ROOM,
+        pads: [HOME, { id: "red", p: [1, 1.5], r: 0.3, color: "red" }, { id: "blue", p: [2, 1.5], r: 0.3, color: "blue" }],
+        items: colors.map((c, i) => ({ id: `box${i + 1}`, p: [1 + i, 0], color: c })),
+      };
+    },
+    check: (sim, code) => {
+      if (!uses(code, /\bdef\s+\w+\s*\(/)) return "need_function";
+      if (!uses(code, /color_below\s*\(/)) return "need_color_sensor";
+      const boxes = sim.items.filter((i) => i.id.startsWith("box"));
+      if (boxes.some((b) => b.held || b.p[2] > ITEM)) return "need_drop_box";
+      if (boxes.some((b) => b.broke)) return "need_drop_low";
+      if (boxes.some((b) => b.onPad !== b.color)) return "need_sort";
+      return landedOn(sim, "home") ? null : "need_land_home";
+    },
+    starter:
+      `# Extra challenge 2: two boxes stand 100 and 200 cm ahead. Their colours swap
+# every run. Put each box on the pad of its own colour, then land on the H pad.
+# Red pad: 100 cm forward, 150 cm left. Blue pad: 200 cm forward, 150 cm left.
+def deliver(x):
+    fly_to(x, 0, 40)
+    colour = color_below()
+    pick()
+    # ...take it to the right pad and drop it
+
+takeoff()
+deliver(100)
+# ...and the other box
+
+land()
+`,
   },
 ];
 

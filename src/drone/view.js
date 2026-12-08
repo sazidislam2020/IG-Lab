@@ -2,7 +2,7 @@
 // (x, z, -y), the same turn the robot arm view uses.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { hoopPosts } from "./sim.js";
+import { hoopPosts, ITEM } from "./sim.js";
 import { makeDrone } from "./model.js";
 
 const w = (p) => new THREE.Vector3(p[0], p[2] ?? 0, -p[1]);
@@ -58,6 +58,8 @@ function floorDisc(color, r, label) {
   return g;
 }
 
+const ITEM_COLORS = { brown: "#c8935a", red: "#ef4444", blue: "#3b82f6", green: "#22c55e", yellow: "#facc15" };
+
 export class DroneView {
   constructor(container) {
     this.container = container;
@@ -96,10 +98,14 @@ export class DroneView {
 
     const d = (this.drone = makeDrone());
     scene.add(d.g);
-    this.parcel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: "#c8935a", roughness: 0.9 }));
-    this.parcel.castShadow = true;
-    this.parcel.visible = false;
-    scene.add(this.parcel);
+    // boxes and the parcel (made as the sim lists them) and the winch line to a carried one
+    this.items = new Map();
+    this.itemGeo = new THREE.BoxGeometry(ITEM, ITEM, ITEM);
+    const lg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    this.rope = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: "#111827" }));
+    this.rope.frustumCulled = false;
+    this.rope.visible = false;
+    scene.add(this.rope);
     this.shadowDot = new THREE.Mesh(new THREE.CircleGeometry(0.15, 24), new THREE.MeshBasicMaterial({ color: "#000", transparent: true, opacity: 0.25, depthWrite: false }));
     this.shadowDot.rotation.x = -Math.PI / 2;
     scene.add(this.shadowDot);
@@ -192,6 +198,41 @@ export class DroneView {
   }
 
   /** Behind and to the right of the home pad, looking forward along the course. */
+  updateItems(sim) {
+    const seen = new Set();
+    for (const it of sim.items) {
+      seen.add(it.id);
+      let m = this.items.get(it.id);
+      if (!m) {
+        m = new THREE.Mesh(this.itemGeo, new THREE.MeshStandardMaterial({ roughness: 0.75 }));
+        m.castShadow = true;
+        this.scene.add(m);
+        this.items.set(it.id, m);
+      }
+      m.visible = it.p[2] > -0.01;
+      m.position.copy(w(it.p));
+      const c = new THREE.Color(ITEM_COLORS[it.color] || "#c8935a");
+      if (it.broke) c.multiplyScalar(0.55);
+      m.material.color.copy(c);
+      m.rotation.z = it.broke ? 0.35 : 0;
+    }
+    for (const [id, m] of this.items) {
+      if (!seen.has(id)) {
+        this.scene.remove(m);
+        m.material.dispose();
+        this.items.delete(id);
+      }
+    }
+    const held = sim.held;
+    this.rope.visible = !!held && held.p[2] > 0;
+    if (this.rope.visible) {
+      const a = this.rope.geometry.attributes.position;
+      a.setXYZ(0, sim.p[0], sim.p[2] + 0.02, -sim.p[1]);
+      a.setXYZ(1, held.p[0], held.p[2] + 0.05, -held.p[1]);
+      a.needsUpdate = true;
+    }
+  }
+
   resetCamera() {
     const narrow = this.camera.aspect < 1; // phones: closer in, more from behind
     this.camera.position.copy(w(narrow ? [-2.4, -1.6, 2.6] : [-1.6, -3.2, 2.6]));
@@ -210,12 +251,7 @@ export class DroneView {
     d.led.material.color.set(sim.state === "crashed" ? "#ef4444" : sim.battery < 15 ? "#f59e0b" : "#22c55e");
     this.shadowDot.position.copy(w([sim.p[0], sim.p[1], 0.003]));
     this.shadowDot.material.opacity = Math.max(0.06, 0.3 - sim.p[2] * 0.08);
-    const pc = sim.parcel;
-    this.parcel.visible = !!pc;
-    if (pc) {
-      this.parcel.position.copy(w(pc.p));
-      this.parcel.material.color.set(pc.broke ? "#7c5a3a" : "#c8935a");
-    }
+    this.updateItems(sim);
     // trail
     this.trail.visible = this.showTrail;
     const arr = this.trail.geometry.attributes.position.array;

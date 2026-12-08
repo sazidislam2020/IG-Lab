@@ -357,6 +357,35 @@ numbers (time, distance, routes); the drone lab missions are the hands-on part.
 3. Super admin: Admin → Courses → Drone Coding → **Course page and items**: teacher card, cover, congratulation card.
 4. Teacher: week 1 live module → Live classes → Schedule a class → **Repeat every week**.
 
+## 2026-12-08: pick and drop in the drone lab and course (not pushed; 0036 not run)
+
+- **Lab:**
+  - New commands: `pick()` picks up the box under the drone (40 cm high or lower), `drop()` now drops whatever the drone
+    carries, and `holding()` is a sensor.
+  - Boxes hang under the drone on a winch line. Over a box, `color_below()` reads the box's colour.
+  - The Fly tab has Pick up and Drop buttons.
+  - Two extra missions, numbered after the 8 course missions so the course text and guide book stay right:
+    - Mission 9, Pick and place: the yellow box goes onto the green pad.
+    - Mission 10, Sort the boxes: needs a `def` and `color_below()`; the box colours swap on every run.
+- **Course:** `supabase/migrations/0036_drone_pick_drop.sql`, written by `build.py`. Tasks marked `added(...)` in
+  `drone.py` are skipped by 0035, so 0035 is unchanged.
+  - New task in week 6: Pick-up plan, 30 points.
+  - New task in week 8 (boss): Sorting plan, 40 points.
+  - Weeks 6 and 8 now have 4 tasks: 26 tasks and 930 points in all.
+  - It also updates the course description, the outcomes, the week's points and the module texts (the live class
+    note names the extra mission). Each update only changes a row that still holds 0035's text, so admin edits stay.
+- **Guide book:** rebuilt. It still has 31 pages and now covers:
+  - a "Picking up" section in week 6;
+  - extra-challenge boxes in weeks 6 and 8;
+  - `pick()` and `holding()` on the command card;
+  - the answers to missions 9 and 10.
+- **Tested:**
+  - Every solution passes and no starter passes.
+  - 0036 ran on PGlite after 0001–0035, twice, with an admin edit kept.
+  - Missions 9 and 10 were flown with real Python in the browser (and headless runs of mission 10 with 4 seeds).
+  - The page was checked at 390 px in Bangla.
+- **Owner, after push:** run `supabase/migrations/0036_drone_pick_drop.sql` on live (ask first).
+
 ## Still open
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list

@@ -1,4 +1,4 @@
-# Model answers for the eight drone lab missions, as printed in the guide book's teacher section.
+# Model answers for the drone lab missions (eight, plus two extra challenges), as printed in the guide book's teacher section.
 # Each one was run in the drone lab (src/drone) and completed its mission.
 SOLUTIONS = {
     "takeoff": """takeoff()
@@ -67,3 +67,29 @@ forward(150)        # hoop 2, green pad
 land()
 """,
 }
+
+# The two extra challenges (pick and drop), added with migration 0036.
+SOLUTIONS["pickup"] = """takeoff()
+fly_to(150, 0, 40)    # low over the yellow box
+pick()
+fly_to(300, 100, 60)  # over the green pad
+drop()                # 60 cm: low enough
+fly_to(0, 0, 100)
+land()
+"""
+SOLUTIONS["sort"] = """def deliver(x):
+    fly_to(x, 0, 40)          # low over the box
+    colour = color_below()    # look before picking it up
+    pick()
+    if colour == "red":
+        fly_to(100, 150, 60)
+    else:
+        fly_to(200, 150, 60)
+    drop()
+
+takeoff()
+deliver(100)
+deliver(200)
+fly_to(0, 0, 100)
+land()
+"""

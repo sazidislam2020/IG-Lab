@@ -98,6 +98,7 @@ export class DroneLab {
       missionDone: !missing && !this.running,
       missing,
       wallX: s.world.wallX,
+      holding: !!s.held,
       follow: this.view.follow,
       trail: this.view.showTrail,
     };
@@ -134,6 +135,7 @@ export class DroneLab {
         },
       },
       hover: { args: [1, 1], numbers: true, example: 2, fn: (t) => (say(`hover(${t})`), s.hover(Math.min(t, 30))) },
+      pick: { args: [0, 0], fn: () => (say("pick()"), s.pick()) },
       drop: { args: [0, 0], fn: () => (say("drop()"), s.drop()) },
       set_speed: {
         args: [1, 1], numbers: true, example: 50,
@@ -150,6 +152,7 @@ export class DroneLab {
       position: { args: [0, 0], sensor: true, fn: () => s.positionCm() },
       heading: { args: [0, 0], sensor: true, fn: () => s.headingDeg() },
       battery: { args: [0, 0], sensor: true, fn: () => Math.round(s.battery) },
+      holding: { args: [0, 0], sensor: true, fn: () => !!s.held },
     };
   }
 

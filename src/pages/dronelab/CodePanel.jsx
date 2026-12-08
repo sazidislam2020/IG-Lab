@@ -9,6 +9,7 @@ const HELP = [
   ["turn_left(90)  turn_right(90)", "help_turn"],
   ["fly_to(x, y, z)", "help_fly_to"],
   ["hover(2)", "help_hover"],
+  ["pick()", "help_pick"],
   ["drop()", "help_drop"],
   ["set_speed(50)", "help_speed"],
   ["height()", "help_height"],
@@ -17,6 +18,7 @@ const HELP = [
   ["position()", "help_position"],
   ["heading()", "help_heading"],
   ["battery()", "help_battery"],
+  ["holding()", "help_holding"],
 ];
 
 /** One console line: a command, printed output, a lab message or an error. */
