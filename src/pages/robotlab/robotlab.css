@@ -301,3 +301,10 @@
   .rl-taster { padding: 6px 10px; }
   .rl-taster .rl-btn, .rl-lock .rl-btn { min-height: 44px; }
 }
+
+/* ---------- machine switch (robot arm / drone) ---------- */
+.rl-machines { margin-left: 8px; }
+.rl-machines .rl-arm { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 900px) {
+  .rl-machines { margin-left: 0; }
+}

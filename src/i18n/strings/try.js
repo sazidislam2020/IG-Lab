@@ -213,7 +213,8 @@ export default {
     taster_lock_program: "Robot programs are part of the full Robot Lab.",
     taster_lock_data: "Joint data and charts are part of the full Robot Lab.",
     taster_lock_lesson: "This lesson is part of the full Robot Lab.",
-    taster_lock_text: "The full Robot Lab has every lesson, robot programs and live joint data.",
+    taster_lock_mission: "This drone mission is part of the full Robot Lab.",
+    taster_lock_text: "The full Robot Lab has every lesson and drone mission, robot programs and live joint data.",
     taster_unlock: "Unlock the Robot Lab",
   },
   bn: {
@@ -427,7 +428,8 @@ export default {
     taster_lock_program: "রোবট প্রোগ্রাম পুরো Robot Lab-এর অংশ।",
     taster_lock_data: "জয়েন্টের ডেটা আর চার্ট পুরো Robot Lab-এর অংশ।",
     taster_lock_lesson: "এই পাঠটি পুরো Robot Lab-এর অংশ।",
-    taster_lock_text: "পুরো Robot Lab-এ আছে সব পাঠ, রোবট প্রোগ্রাম আর জয়েন্টের লাইভ ডেটা।",
+    taster_lock_mission: "এই ড্রোন মিশনটি পুরো Robot Lab-এর অংশ।",
+    taster_lock_text: "পুরো Robot Lab-এ আছে সব পাঠ আর ড্রোন মিশন, রোবট প্রোগ্রাম আর জয়েন্টের লাইভ ডেটা।",
     taster_unlock: "Robot Lab আনলক করুন",
   },
 };

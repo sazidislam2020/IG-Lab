@@ -1,0 +1,28 @@
+/* Drone lab: reuses the Robot Lab styles (robotlab.css) and adds a few of its own. */
+.dl .rl-top > .rl-btn { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dl-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #c3c9d3; font-size: 14px; }
+.dl-readout { display: grid; grid-template-columns: auto 52px 30px auto 52px 30px; gap: 2px 6px; align-items: baseline; min-width: 0; font-size: 13px; }
+.dl-readout span { color: #8b94a3; font-size: 11px; }
+.dl-readout b { font-weight: 600; text-align: right; }
+.dl-readout em { font-style: normal; color: #8b94a3; font-size: 11px; }
+.dl-readout .dl-low { color: #f59e0b; }
+.dl-label { font-size: 13px; margin-right: auto; }
+.dl-hint { color: var(--rl-accent); font-size: 13px; margin: 6px 0 0; }
+.rl-goal p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; }
+.dl-msg-cmd { color: var(--rl-dim); font-family: "JetBrains Mono", Consolas, monospace; }
+.dl-msg-out { font-family: "JetBrains Mono", Consolas, monospace; white-space: pre-wrap; }
+.dl-msg-hint { color: var(--rl-txt2); margin-top: 2px; }
+.dl-cmdhelp div { grid-template-columns: minmax(150px, auto) 1fr; }
+.dl-flygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dl-flybtn { font-size: 13px; font-weight: 600; height: 48px; padding: 0 6px; }
+.rl-dot:disabled { opacity: 0.35; cursor: not-allowed; }
+.dl .rl-console { max-height: 200px; }
+.dl .rl-seg button { text-transform: none; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .dl .rl-top .rl-machines { order: 5; width: 100%; }
+  .dl .rl-top .rl-machines .rl-arm { flex: 1; justify-content: center; }
+  .dl-readout { grid-template-columns: auto 40px 26px auto 40px 26px; font-size: 12px; padding: 6px 8px; }
+  .dl .rl-viewtools { max-width: 75%; }
+  .dl .rl-editor { height: 240px; }
+}

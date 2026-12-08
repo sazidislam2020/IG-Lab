@@ -11,7 +11,8 @@ import Icon from "../../components/Icon";
 
 const UNLOCK_URL = "/pricing?feature=robot_lab";
 
-export function TasterBanner() {
+// text: the i18n key of the banner line (the drone lab has its own).
+export function TasterBanner({ text = "try.taster_banner" }) {
   const { t, n } = useLang();
   const { trial, isStaff } = useEntitlements();
   const { isApproved } = useAuth();
@@ -32,7 +33,7 @@ export function TasterBanner() {
   return (
     <div className="rl-taster" role="region" aria-label={t("try.taster_label")}>
       <span className="rl-taster-text">
-        <Icon name="lock" size={14} /> {t("try.taster_banner")}
+        <Icon name="lock" size={14} /> {t(text)}
       </span>
       <span className="rl-taster-actions">
         {canTrial && (

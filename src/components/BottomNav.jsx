@@ -15,7 +15,7 @@ export default function BottomNav() {
   // Don't show on landing, login, signup, password-reset pages
   // The robot lab is a full-screen tool with its own Back link and a panel
   // at the bottom of the screen on phones.
-  const hideOn = ["/", "/login", "/signup", "/reset-password", "/simulation", "/pricing", "/pricing/build", "/try", "/schools", "/privacy"];
+  const hideOn = ["/", "/login", "/signup", "/reset-password", "/simulation", "/simulation/drone", "/pricing", "/pricing/build", "/try", "/schools", "/privacy"];
   if (hideOn.includes(location.pathname)) return null;
   // Public course pages (/course/<id>) use the landing header, like the home page.
   if (location.pathname.startsWith("/course/")) return null;

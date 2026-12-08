@@ -63,6 +63,8 @@ import AdminGrowth from "./pages/admin/AdminGrowth";
 
 // The robot lab pulls in three.js and the Rapier physics engine: load it only when opened.
 const RobotLab = lazy(() => import("./pages/robotlab/RobotLab"));
+// The drone lab (part of the Robot Lab): its 3D room and Python runner load only when opened.
+const DroneLab = lazy(() => import("./pages/dronelab/DroneLab"));
 
 // Keep the language choice on the profile of a signed-in person.
 function saveLangToProfile(lang) {
@@ -281,6 +283,28 @@ export default function App() {
                 >
                   <Suspense fallback={<LogoLoader label="Loading the robot lab…" />}>
                     <RobotLab />
+                  </Suspense>
+                </FeatureGate>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Drone lab: program a drone in Python. Same feature as the robot arm; free members get mission 1. */}
+          <Route
+            path="/simulation/drone"
+            element={
+              <ProtectedRoute>
+                <FeatureGate
+                  feature="robot_lab"
+                  page
+                  taster={
+                    <Suspense fallback={<LogoLoader label="Loading the drone lab…" />}>
+                      <DroneLab taster />
+                    </Suspense>
+                  }
+                >
+                  <Suspense fallback={<LogoLoader label="Loading the drone lab…" />}>
+                    <DroneLab />
                   </Suspense>
                 </FeatureGate>
               </ProtectedRoute>

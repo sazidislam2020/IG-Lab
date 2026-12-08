@@ -309,6 +309,28 @@ Weeks 1 and 2 are free. 75 tasks in total.
 5. Teachers: open each course's week 1 live module → Live classes → Schedule a class → tick **Repeat every week**.
    A module that asks for a longer class keeps it (Expert week 8, the mock contest, is scheduled at 90 minutes).
 
+## 2026-12-08: drone lab in the Robot Lab (not pushed)
+
+A second machine in the Robot Lab: students program a drone in Python, at `/simulation/drone` (same `robot_lab`
+feature; a "Robot arm | Drone" switch sits in both lab headers). No migration, no function deploy.
+
+- **Code:** `src/drone/` (sim.js flight model and collisions, missions.js, view.js three.js room, python.js runner,
+  lab.js glue), `src/pages/dronelab/` (page, Missions / Code / Fly tabs), strings in `src/i18n/strings/drone.js`.
+- **Python:** Skulpt (MIT, npm `skulpt` 1.2.0) runs in the browser. It loads only when the drone page opens
+  (~230 KB gzipped, two files served as assets). Drone commands pause the program until the move ends. A loop that
+  runs 4 s without a move command is stopped with a "loop never ends" message.
+- **Commands:** takeoff, land, forward/back/left/right, up/down, turn_left/turn_right, fly_to, hover, drop,
+  set_speed; sensors height, distance_ahead, color_below, position, heading, battery. All in cm, degrees, seconds.
+- **8 missions:** take off and land; fly a square; hexagon with a loop; three hoops; stop before a moving wall
+  (distance_ahead + while); deliver a parcel; find the red pad (shuffled each run); final course (needs a def).
+  A mission counts only when a program flies it; progress is saved per device, like the arm lessons.
+- **Free taster:** Fly, Code and mission 1; missions 2–8 locked.
+- **Checked:** every mission's model answer flown headless (all pass, crashes caught, random layouts vary); real
+  Python in the browser (mission 1 done end to end, syntax/name/type errors with line numbers, endless loop, crash
+  banner); 1440 px and 390 px, English and Bangla; the robot arm page still works.
+- **Not done:** a drone taster on `/try`, a drone course (8 weeks) built on the missions, wind and hold-height
+  (PID) missions.
+
 ## Still open
 
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list

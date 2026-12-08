@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import { ARMS } from "../../robot/specs";
 import JogPanel from "./JogPanel";
+import MachineSwitch from "./MachineSwitch";
 import ProgramPanel from "./ProgramPanel";
 import LessonsPanel from "./LessonsPanel";
 import DataPanel from "./DataPanel";
@@ -97,6 +98,7 @@ export default function RobotLab({ taster = false }) {
       <header className="rl-top">
         <Link to={back} className="rl-back">Back</Link>
         <h1 className="rl-title">Robot lab</h1>
+        <MachineSwitch current="arm" />
         <div className="rl-arms" role="radiogroup" aria-label="Robot arm">
           {ARMS.map((a) => (
             <button
