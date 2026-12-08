@@ -308,3 +308,13 @@
 @media (max-width: 900px) {
   .rl-machines { margin-left: 0; }
 }
+
+/* Industrial mode: points list and I/O */
+.rl-subhead { margin: 4px 0 0; font-size: 12.5px; font-weight: 650; color: var(--rl-txt2); }
+.rl-points-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.rl-io { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.rl-io li { display: grid; grid-template-columns: 28px auto 1fr; gap: 8px; align-items: center; }
+.rl-io-lamp { width: 28px; height: 22px; border-radius: 6px; border: 1px solid var(--rl-border-strong); background: var(--rl-input); color: var(--rl-txt2); font-size: 12px; font-weight: 700; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.rl-io-lamp.is-input { cursor: default; border-radius: 50%; width: 22px; justify-self: center; }
+.rl-io-lamp.is-on { background: var(--rl-ok); border-color: var(--rl-ok); color: #fff; }
+.rl-io-lamp:disabled { cursor: default; opacity: 0.75; }

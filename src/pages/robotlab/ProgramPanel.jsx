@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { SAMPLE_PROGRAMS } from "../../robot/program";
+import { useLang } from "../../i18n/LanguageContext";
+import { CodeEditor, ControllerConsole } from "./ProgramParts";
+import IndustrialPanel from "./IndustrialPanel";
 
 const HELP = [
   ["MOVEJ p", "joint move (fast, curved path)"],
@@ -17,37 +20,39 @@ const HELP = [
 
 const keyFor = (armId) => `robotlab.program.${armId}`;
 
+const LANG_KEY = "robotlab.lang";
+
+/** The Program tab: Kids language or Industrial (ABB RAPID). */
 export default function ProgramPanel({ lab, snap }) {
+  const { t } = useLang();
+  const [lang, setLang] = useState(() => (localStorage.getItem(LANG_KEY) === "industrial" ? "industrial" : "kids"));
+  const running = !!snap.program;
+  const pick = (l) => { setLang(l); localStorage.setItem(LANG_KEY, l); };
+  return (
+    <div className="rl-stack">
+      <div className="rl-seg" role="radiogroup" aria-label={t("robot.mode_label")}>
+        {[["kids", t("robot.mode_kids")], ["industrial", t("robot.mode_industrial")]].map(([k, l]) => (
+          <button key={k} role="radio" aria-checked={lang === k} className={lang === k ? "is-on" : ""} disabled={running && lang !== k} onClick={() => pick(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {lang === "industrial" ? <IndustrialPanel lab={lab} snap={snap} /> : <KidsProgram lab={lab} snap={snap} />}
+    </div>
+  );
+}
+
+function KidsProgram({ lab, snap }) {
   const armId = snap.armId;
   const [code, setCode] = useState(() => localStorage.getItem(keyFor(armId)) || SAMPLE_PROGRAMS.pick(lab.spec));
   const [showHelp, setShowHelp] = useState(false);
-  const ta = useRef(null);
-  const gutter = useRef(null);
-  const consoleEnd = useRef(null);
 
   useEffect(() => {
     localStorage.setItem(keyFor(armId), code);
   }, [code, armId]);
-  useEffect(() => {
-    // scroll only the console box (scrollIntoView would move the whole page)
-    const box = consoleEnd.current;
-    if (box) box.scrollTop = box.scrollHeight;
-  }, [snap.console.length]);
 
-  const lines = code.split("\n").length;
   const running = !!snap.program;
   const current = snap.program?.line || 0;
-
-  const onKeyDown = (e) => {
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const el = e.currentTarget;
-      const { selectionStart: s, selectionEnd: en } = el;
-      const next = code.slice(0, s) + "  " + code.slice(en);
-      setCode(next);
-      requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = s + 2; });
-    }
-  };
 
   return (
     <div className="rl-stack">
@@ -87,34 +92,10 @@ export default function ProgramPanel({ lab, snap }) {
         </dl>
       )}
 
-      <div className={`rl-editor ${running ? "is-running" : ""}`}>
-        <div className="rl-gutter" ref={gutter} aria-hidden="true">
-          {Array.from({ length: lines }, (_, i) => (
-            <div key={i} className={i + 1 === current ? "is-current" : ""}>{i + 1}</div>
-          ))}
-        </div>
-        <textarea
-          ref={ta}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          onScroll={(e) => { if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop; }}
-          onKeyDown={onKeyDown}
-          spellCheck={false}
-          readOnly={running}
-          aria-label="Robot program"
-          wrap="off"
-        />
-      </div>
+      <CodeEditor code={code} setCode={setCode} running={running} current={current} label="Robot program" />
       {running && <p className="rl-help">Running line {current}. The program can't be edited while it runs.</p>}
 
-      <div className="rl-console" role="log" aria-label="Controller messages" ref={consoleEnd}>
-        {snap.console.length === 0 && <div className="rl-muted">Controller messages appear here.</div>}
-        {snap.console.map((m, i) => (
-          <div key={i} className={`rl-msg rl-msg-${m.kind}`}>
-            <span>{m.t.toFixed(1)}s</span> {m.text}
-          </div>
-        ))}
-      </div>
+      <ControllerConsole snap={snap} />
     </div>
   );
 }

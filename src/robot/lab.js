@@ -5,8 +5,9 @@ import * as THREE from "three";
 import { Robot, CONTROL_DT } from "./robot.js";
 import { World, PHYS_DT } from "./world.js";
 import { LabView, ArmView, r2w } from "./view.js";
-import { forward, ikAll, manipulability, rToRpy } from "./kinematics.js";
+import { forward, ik, ikAll, manipulability, mul, rToRpy } from "./kinematics.js";
 import { parse, execute, ProgramError } from "./program.js";
+import * as IND from "./program_industrial.js";
 import { armById, RAD, DEG } from "./specs.js";
 
 const STEPS_PER_PHYS = Math.round(PHYS_DT / CONTROL_DT);
@@ -52,6 +53,9 @@ export class Lab {
     this.workspace = null;
     this.buildTrace();
     if (this.toggles.workspace) this.buildWorkspace();
+    this.wobjLayer = new THREE.Group();
+    this.view.overlay.add(this.wobjLayer);
+    this.wobjFrames = [];
     this.maxManip = manipulability(spec, spec.readyDeg.map((d) => d * RAD)) || 1;
     this.notify(true);
   }
@@ -111,6 +115,7 @@ export class Lab {
       program: this.program ? { line: this.program.line, running: true, paused: !!this.program.paused } : null,
       console: this.console.slice(-60),
       points: Object.keys(this.points),
+      io: this.ioSnapshot(),
       solutions: this.solutions.map((s) => s.q.map((v) => v * DEG)),
       toggles: { ...this.toggles },
       gains: { kp: r.gains.kp.slice(), ki: r.gains.ki.slice(), kd: r.gains.kd.slice() },
@@ -216,8 +221,9 @@ export class Lab {
   }
 
   // ---------- commands from the UI ----------
-  log(text, kind = "info") {
-    this.console.push({ t: this.robot.time, text, kind });
+  // key/vars: an i18n key (robot.<key>) the console shows instead of text, in the student's language
+  log(text, kind = "info", key = null, vars = null) {
+    this.console.push({ t: this.robot.time, text, kind, key, vars });
     if (this.console.length > 200) this.console.shift();
     this.notify(true);
   }
@@ -273,7 +279,8 @@ export class Lab {
   }
 
   // ---------- programs ----------
-  startProgram(src, { step = false } = {}) {
+  startProgram(src, { step = false, lang = "kids" } = {}) {
+    if (lang === "industrial") return this.startIndustrial(src, step);
     this.stopProgram();
     let prog;
     try {
@@ -298,13 +305,108 @@ export class Lab {
     return true;
   }
 
+  /** Industrial mode (RAPID): same robot and program loop, another language. */
+  startIndustrial(src, step) {
+    this.stopProgram();
+    let prog;
+    try {
+      prog = IND.parse(src);
+    } catch (e) {
+      this.logError(e);
+      return false;
+    }
+    const why = this.robot.canMove();
+    if (why) { this.log(why, "error", "e_robot_plain", { msg: why }); return false; }
+    const ctx = {
+      robot: this.robot,
+      world: this.world,
+      spec: this.spec,
+      io: { get: (n) => this.ioGet(n), set: (n, v) => this.ioSet(n, v) },
+      print: (t) => this.log(t),
+      note: (key, vars) => this.log(key, "info", key, vars),
+      pause: () => { if (this.program) this.program.paused = true; this.log("Stop", "info", "msg_stop_instr"); },
+      setLine: (l) => { if (this.program) this.program.line = l; },
+    };
+    this.program = { gen: IND.execute(prog, ctx), waiting: null, line: 0, paused: step, stepOnce: false, lang: "industrial" };
+    if (step) this.log("Program loaded", "info", "msg_loaded_step");
+    else this.log("Program started", "info", "msg_started");
+    this.advance();
+    return true;
+  }
+
+  logError(e) {
+    if (e instanceof IND.ProgramError) this.log(`Line ${e.line}: ${e.message}`, "error", e.key, { ...e.vars, line: e.line });
+    else if (e instanceof ProgramError) this.log(`Line ${e.line}: ${e.message}`, "error");
+    else this.log(String(e.message || e), "error");
+  }
+
+  // ---------- I/O (Industrial mode) ----------
+  ioGet(name) {
+    const g = this.world.grip;
+    if (name === "doGrip") return g.cmd < this.spec.gripper.maxOpen / 2 ? 1 : 0;
+    if (name === "diGripped") return g.held ? 1 : 0;
+    if (name === "diTray") return this.partsInTray() > 0 ? 1 : 0;
+    return 0;
+  }
+
+  ioSet(name, v) {
+    if (name === "doGrip") this.world.setGripper(v === 0);
+    this.notify(true);
+  }
+
+  ioSnapshot() {
+    return Object.fromEntries([...IND.OUTPUTS, ...IND.INPUTS].map((n) => [n, this.ioGet(n)]));
+  }
+
+  partsInTray() {
+    const t = this.world.fixtures.tray;
+    let n = 0;
+    for (const p of this.world.parts) {
+      if (p === this.world.grip.held) continue;
+      const c = this.world.partPos(p.id);
+      if (c && Math.abs(c[0] - t.pos[0]) < t.size[0] / 2 && Math.abs(c[1] - t.pos[1]) < t.size[1] / 2) n++;
+    }
+    return n;
+  }
+
+  // ---------- work objects and taught points (Industrial mode) ----------
+  /** Draw the axes of each work object: [{ name, frame: { R, p } }]. */
+  showWobjs(list) {
+    this.wobjLayer.clear();
+    const len = this.spec.kind === "servo" ? 0.04 : 0.1;
+    for (const { frame } of list || []) {
+      const o = r2w(frame.p);
+      [[1, 0, 0, "#ef4444"], [0, 1, 0, "#22c55e"], [0, 0, 1, "#3b82f6"]].forEach(([x, y, z, color]) => {
+        const R = frame.R;
+        const d = [R[0] * x + R[1] * y + R[2] * z, R[3] * x + R[4] * y + R[5] * z, R[6] * x + R[7] * y + R[8] * z];
+        const tip = r2w(frame.p.map((v, i) => v + d[i] * len));
+        const geo = new THREE.BufferGeometry().setFromPoints([o, tip]);
+        this.wobjLayer.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color, depthTest: false })));
+      });
+    }
+  }
+
+  /** The tool's pose now, in a work object's frame (metres). */
+  poseIn(frame) {
+    const t = forward(this.spec, this.robot.q).tool;
+    return mul(IND.invFrame(frame), { R: t.R, p: t.p });
+  }
+
+  /** Joint move to a point given in a work object (the Points list's Go to). */
+  goTo(frame, pose, name) {
+    const sol = ik(this.spec, mul(frame, pose), this.robot.queueEnd());
+    if (!sol) return this.log("Out of reach", "error", "e_goto_reach", { name });
+    const r = this.robot.moveJ(sol.q, { label: "Go to" });
+    if (r.error) this.log(r.error, "error", "e_robot_plain", { msg: r.error });
+  }
+
   advance() {
     const pr = this.program;
     if (!pr) return;
     try {
       const r = pr.gen.next();
       if (r.done) {
-        this.log("Program finished", "ok");
+        this.log("Program finished", "ok", "msg_finished");
         this.program = null;
       } else {
         pr.waiting = r.value.wait != null ? { until: null, left: r.value.wait } : { until: r.value.until };
@@ -312,7 +414,7 @@ export class Lab {
         if (moving && /MOVEJ|HOME|READY/.test(moving.label)) this.events.movejSpeeds.add(Math.round(this.robot.speed * 100));
       }
     } catch (e) {
-      this.log(e instanceof ProgramError ? `Line ${e.line}: ${e.message}` : String(e.message || e), "error");
+      this.logError(e);
       this.program = null;
       this.robot.stop(false);
     }
@@ -345,8 +447,8 @@ export class Lab {
     if (!this.program) return;
     this.program = null;
     this.robot.stop(false);
-    if (reason) this.log(reason, "error");
-    else this.log("Program stopped");
+    if (reason) this.log(reason, "error", reason === "Emergency stop pressed" ? "msg_estop" : null);
+    else this.log("Program stopped", "info", "msg_stopped");
   }
 
   // ---------- step response test (PID / servo tuning) ----------
