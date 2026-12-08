@@ -20,6 +20,15 @@
 .dl .rl-seg button { text-transform: none; white-space: nowrap; }
 
 @media (max-width: 900px) {
+  /* Phones: the page scrolls instead of squeezing the room and the panel into one screen, so the room
+     keeps its size when the keyboard opens for the code. The header stays on top, with Run in reach. */
+  .dl.rl { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+  .dl .rl-top { position: sticky; top: 0; z-index: 6; background: var(--rl-bg); }
+  .dl .rl-main { flex: none; }
+  .dl .rl-taster { flex-shrink: 0; }
+  .dl .rl-stage { height: max(260px, 50vh); height: max(260px, 50svh); }
+  .dl .rl-panel { flex: none; }
+  .dl .rl-panel-body { overflow: visible; padding-bottom: 32px; }
   .dl .rl-top .rl-machines { order: 5; width: 100%; }
   .dl .rl-top .rl-machines .rl-arm { flex: 1; justify-content: center; }
   .dl-readout { grid-template-columns: auto 40px 26px auto 40px 26px; font-size: 12px; padding: 6px 8px; }

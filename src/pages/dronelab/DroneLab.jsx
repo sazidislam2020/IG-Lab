@@ -27,6 +27,7 @@ export default function DroneLab({ taster = false }) {
   const { t, n } = useLang();
   const host = useRef(null);
   const labRef = useRef(null);
+  const stageRef = useRef(null);
   const [snap, setSnap] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [tab, setTab] = useState("missions");
@@ -89,6 +90,18 @@ export default function DroneLab({ taster = false }) {
     localStorage.setItem(doneKey(profile?.id), JSON.stringify([...next]));
   }, [missionDone, missionId, done, profile?.id]);
 
+  // on a phone the page scrolls: close the keyboard and bring the room into view to watch the flight
+  const showStage = () => {
+    if (!window.matchMedia("(max-width: 900px)").matches) return;
+    document.activeElement?.blur?.();
+    const stage = stageRef.current;
+    if (!stage) return;
+    const page = stage.closest(".rl");
+    if (!page) return;
+    const header = page.querySelector(".rl-top")?.offsetHeight || 0;
+    page.scrollTo({ top: page.scrollTop + stage.getBoundingClientRect().top - page.getBoundingClientRect().top - header, behavior: "smooth" });
+  };
+
   const lab = labRef.current;
   const back = isAdmin ? "/admin" : isTeacher ? "/teacher" : "/dashboard";
   const status = !snap ? "dim" : snap.running ? "running" : snap.state;
@@ -113,7 +126,7 @@ export default function DroneLab({ taster = false }) {
         {snap?.running ? (
           <button className="rl-btn rl-btn-danger" onClick={() => lab?.stop()}>{t("drone.stop")}</button>
         ) : (
-          <button className="rl-btn rl-btn-primary" disabled={!lab} onClick={() => { setTab((x) => (x === "fly" ? "code" : x)); lab?.run(code); }}>
+          <button className="rl-btn rl-btn-primary" disabled={!lab} onClick={() => { setTab((x) => (x === "fly" ? "code" : x)); showStage(); lab?.run(code); }}>
             <Icon name="play" size={14} /> {t("drone.run")}
           </button>
         )}
@@ -121,7 +134,7 @@ export default function DroneLab({ taster = false }) {
       {taster && <TasterBanner text="drone.taster_banner" />}
 
       <div className="rl-main">
-        <section className="rl-stage">
+        <section className="rl-stage" ref={stageRef}>
           <div ref={host} className="rl-canvas" aria-label={t("drone.canvas_label")} />
           {loadError && <div className="rl-banner rl-banner-danger">{t("drone.webgl_err")}</div>}
           {!snap && !loadError && <div className="dl-loading">{t("drone.loading")}</div>}
