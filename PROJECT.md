@@ -391,3 +391,18 @@ numbers (time, distance, routes); the drone lab missions are the hands-on part.
 Full list with file:line in [docs/AUDIT_2026-12-05.md](docs/AUDIT_2026-12-05.md). Everything in its "Still open" list
 is now fixed in the commits above, once 0026/0027 are run and the functions deployed. Expected task outputs stay
 visible to students on purpose: they're the target the student codes toward, and grading now runs on the server.
+
+## 2026-12-09: course art, branded PDFs, Industrial Drone published (pushed `1ce5f74`; 0038 run)
+
+- **Course art** for all six courses (`public/course-art/<key>/`: cover, congratulation picture, guide book cover),
+  **branded syllabus PDFs** for all six, **new guide books** for courses 1 to 3, and guide books 4 to 6 re-covered.
+  Made by `scripts/course-books/brand/` (`render.py`, `syllabus.py`, `guide13.py`). Migration `0038_course_art.sql`
+  (run on live) fills `cover_url`, `syllabus_url`, `congrats_card.image_url` and, for courses 1 to 3, `guide_url`.
+- **Landing:** Industrial track section (`src/components/landing/IndustrialTrack.jsx`).
+- **Industrial Drone Programming is published** on live (`courses.published = true`, by the owner's OK). It has
+  no price of its own yet: weeks 2 to 8 open with any plan that has the `courses` feature (Courses, Starter, Pro,
+  All Access, School); the drone lab needs `robot_lab` (Robot Lab, All Access, School). Week 8's "open the ROS view"
+  step needs the ROS view (plan phase F), not built yet.
+- **Industrial Robot Programming stays unpublished:** its lab missions for weeks 4 to 8 need the pen tool, tool
+  data, the conveyor sensor `diPart` and the safety zone (plan phase C). Publish it after phase C.
+- **Fix:** the enroll celebration's Next button could not be clicked (the spinning rays sat on top of it).

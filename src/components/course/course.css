@@ -99,7 +99,7 @@
 .cc-overlay { position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at 50% 40%, rgba(30,20,60,.82), rgba(5,5,12,.94)); overflow: hidden; }
 .cc-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; width: min(460px, 100%); }
 .cc-skip { position: absolute; top: 16px; right: 16px; z-index: 2; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
-.cc-primary { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 12px 26px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #FF5A1F, #FACC15); color: #1a1205; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 10px 30px rgba(255,90,31,.45); }
+.cc-primary { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 12px 26px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #FF5A1F, #FACC15); color: #1a1205; font: inherit; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: 0 10px 30px rgba(255,90,31,.45); }
 .cc-primary:hover { filter: brightness(1.06); }
 .cc-count { margin: 0; color: rgba(255,255,255,.75); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
 .cc-hint { margin: 0; color: rgba(255,255,255,.8); font-size: 14px; }
@@ -117,7 +117,7 @@
 
 /* what was inside */
 .cc-reveal { position: relative; display: grid; place-items: center; width: 100%; min-height: 220px; }
-.cc-rays { position: absolute; width: 360px; height: 360px; border-radius: 50%; background: repeating-conic-gradient(rgba(250,204,21,.22) 0 10deg, transparent 10deg 20deg); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: cc-spin 14s linear infinite; }
+.cc-rays { position: absolute; pointer-events: none; width: 360px; height: 360px; border-radius: 50%; background: repeating-conic-gradient(rgba(250,204,21,.22) 0 10deg, transparent 10deg 20deg); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: cc-spin 14s linear infinite; }
 .cc-gift { position: relative; background: var(--card); color: var(--txt); border-radius: 18px; padding: 24px 22px; width: min(340px, 100%); text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.45); border: 2px solid #FACC15; }
 .cc-gift-icon { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: linear-gradient(135deg, #FF5A1F, #FACC15); color: #fff; }
 .cc-gift-title { margin: 0 0 6px; font-size: 20px; font-weight: 800; }

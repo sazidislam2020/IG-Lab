@@ -172,7 +172,7 @@ export default {
     faq_kit_q: "Do we need to buy a robot or a drone?",
     faq_kit_a: "No. The robot arm and the drone are 3D models in the browser, and they move like real ones. When you are ready, the drone lab can download your program for a real Tello drone.",
     faq_ind_q: "What is the Industrial track?",
-    faq_ind_a: "Two 8-week courses: one for robot arms (ABB RAPID) and one for drones (MAVSDK Python). Each has a full guide book. They are sold separately, week 1 is free, and they open soon.",
+    faq_ind_a: "Two 8-week courses: one for drones (Tello SDK and MAVSDK-style Python) and one for robot arms (ABB RAPID). Each has a full guide book. Industrial Drone Programming is open now: week 1 is free, and the full course with its lab comes with All Access and school seats. Industrial Robot Programming opens soon.",
     faq_free_q: "What is free?",
     faq_free_a: "The Free plan has no time limit. It includes some course lessons, the library reader and a few code runs a day. The {days}-day trial opens everything once.",
 
@@ -206,7 +206,7 @@ export default {
     it_drone_b4: "Download your program to fly a real Tello later",
     it_drone_cta: "Open the drone lab",
     it_offer_title: "Two Industrial courses: Robot Arm and Drone",
-    it_offer_text: "8 weeks each, with a full guide book. Sold separately, and week 1 is free. Opening soon. The arm and drone labs are already in All Access, the Robot Lab pass and school seats.",
+    it_offer_text: "8 weeks each, with a full guide book. Industrial Drone Programming is open now, and week 1 is free. The full course with its lab comes with All Access and school seats. Industrial Robot Programming opens soon.",
     it_offer_cta: "Try the labs free for {days} days",
 
     // final CTA
@@ -393,7 +393,7 @@ export default {
     faq_kit_q: "রোবট বা ড্রোন কিনতে হবে কি?",
     faq_kit_a: "না। রোবট আর্ম আর ড্রোন দুটোই ব্রাউজারে ৩ডি মডেল, আসলগুলোর মতোই নড়ে। প্রস্তুত হলে ড্রোন ল্যাব থেকে আপনার প্রোগ্রাম ডাউনলোড করে আসল Tello ড্রোন ওড়াতে পারবেন।",
     faq_ind_q: "ইন্ডাস্ট্রিয়াল ট্র্যাক কী?",
-    faq_ind_a: "৮ সপ্তাহের দুটি কোর্স: একটি রোবট আর্মের জন্য (ABB RAPID), একটি ড্রোনের জন্য (MAVSDK Python)। প্রতিটির সাথে পূর্ণ গাইড বুক আছে। কোর্স দুটি আলাদা কিনতে হয়, প্রথম সপ্তাহ ফ্রি, শিগগিরই চালু হবে।",
+    faq_ind_a: "৮ সপ্তাহের দুটি কোর্স: একটি ড্রোনের জন্য (Tello SDK আর MAVSDK ধাঁচের Python), একটি রোবট আর্মের জন্য (ABB RAPID)। প্রতিটির সাথে পূর্ণ গাইড বুক আছে। ইন্ডাস্ট্রিয়াল ড্রোন প্রোগ্রামিং এখন চালু: প্রথম সপ্তাহ ফ্রি, আর ল্যাব সহ পুরো কোর্স পাবেন অল অ্যাক্সেস আর স্কুল সিটে। ইন্ডাস্ট্রিয়াল রোবট প্রোগ্রামিং শিগগিরই চালু হবে।",
     faq_free_q: "কী কী ফ্রি?",
     faq_free_a: "ফ্রি প্ল্যানের কোনো সময়সীমা নেই। এতে আছে কিছু কোর্সের পাঠ, লাইব্রেরি রিডার আর দিনে কয়েকবার কোড রান। {days} দিনের ট্রায়ালে একবার সব কিছু খোলা পাবেন।",
 
@@ -427,7 +427,7 @@ export default {
     it_drone_b4: "প্রোগ্রাম ডাউনলোড করে পরে আসল Tello ওড়ান",
     it_drone_cta: "ড্রোন ল্যাব খুলুন",
     it_offer_title: "দুটি ইন্ডাস্ট্রিয়াল কোর্স: রোবট আর্ম আর ড্রোন",
-    it_offer_text: "প্রতিটি ৮ সপ্তাহের, পূর্ণ গাইড বুক সহ। আলাদা কিনতে হয়, প্রথম সপ্তাহ ফ্রি। শিগগিরই চালু হবে। আর্ম আর ড্রোন ল্যাব এখনই আছে অল অ্যাক্সেস, রোবট ল্যাব পাস আর স্কুল সিটে।",
+    it_offer_text: "প্রতিটি ৮ সপ্তাহের, পূর্ণ গাইড বুক সহ। ইন্ডাস্ট্রিয়াল ড্রোন প্রোগ্রামিং এখন চালু, প্রথম সপ্তাহ ফ্রি। ল্যাব সহ পুরো কোর্স পাবেন অল অ্যাক্সেস আর স্কুল সিটে। ইন্ডাস্ট্রিয়াল রোবট প্রোগ্রামিং শিগগিরই চালু হবে।",
     it_offer_cta: "{days} দিন ফ্রি ল্যাব চালিয়ে দেখুন",
 
     // final CTA
