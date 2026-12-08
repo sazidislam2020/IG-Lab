@@ -328,8 +328,33 @@ feature; a "Robot arm | Drone" switch sits in both lab headers). No migration, n
 - **Checked:** every mission's model answer flown headless (all pass, crashes caught, random layouts vary); real
   Python in the browser (mission 1 done end to end, syntax/name/type errors with line numbers, endless loop, crash
   banner); 1440 px and 390 px, English and Bangla; the robot arm page still works.
-- **Not done:** a drone taster on `/try`, a drone course (8 weeks) built on the missions, wind and hold-height
-  (PID) missions.
+- **Not done:** a drone taster on `/try`, wind and hold-height (PID) missions.
+
+## 2026-12-08: Drone Coding course and guide book (not pushed; 0035 not run)
+
+A 4th course, **Drone Coding (Beginner)**, for class 6 to 8: 8 weeks, each with a live module (the class flies that
+week's lab mission together) and a classwork module with 3 graded Python tasks (24 tasks, 860 points). Week 8 is the
+boss week; weeks 1 and 2 are free. The server can't fly a drone, so graded tasks print flight plans or work out
+numbers (time, distance, routes); the drone lab missions are the hands-on part.
+
+- **Data:** `scripts/course-books/drone.py`. `build.py` now checks it with the other courses and writes
+  `supabase/migrations/0035_drone_course.sql` (0034 is unchanged). Edit `drone.py` and re-run `build.py`.
+- **Guide book:** `scripts/course-books/drone-guide/build_guide.py` writes the 31-page PDF
+  `public/course-books/IgniteLab_4_Drone_Coding_Guide.pdf` (and a copy in `..\Courses` for review). It's the course's
+  **guide book** (`guide_url`, the enrolled students' gift), not a public course book. It has the lab tour, a command
+  card, one chapter per week (lesson, figure, mission walk-through, the week's graded tasks, try this, check yourself,
+  common mistakes), an English–Bangla word list and a teachers' and parents' section with a 60-minute class plan and
+  every mission answer. The mission answers are in `drone-guide/missions.py`; each was flown in the lab.
+- **Tested:** every task's solution passes and no starter passes; 0001–0035 on PGlite, 0035 twice.
+- **Access:** a course student without the `robot_lab` feature gets only the lab's free taster (mission 1). Decide
+  whether this course's plan should include the Robot Lab.
+
+### Setup (owner, after review)
+
+1. Push (the PDF goes out with the site).
+2. Run `supabase/migrations/0035_drone_course.sql` (ask first: it publishes the course on the home page for everyone).
+3. Super admin: Admin → Courses → Drone Coding → **Course page and items**: teacher card, cover, congratulation card.
+4. Teacher: week 1 live module → Live classes → Schedule a class → **Repeat every week**.
 
 ## Still open
 
