@@ -345,7 +345,7 @@ course purchase.
 
 About **7–8 weeks** to launch both courses; the robot course can be on sale after about 4.5 weeks (A, B, C, F).
 
-**Update 9 December 2026:** `0037` is run. Industrial Drone Programming is published and, until phase B, comes with the plans (the owner chose this over waiting). Industrial Robot Programming stays unpublished until phase C.
+**Update 9 December 2026:** `0037` is run. Industrial Drone Programming is published and, until phase B, comes with the plans (the owner chose this over waiting). Industrial Robot Programming is published as a **Beta** (0039): weeks 4 to 8 lab missions arrive with phase C; switch Beta off then.
 
 The courses' migration (`0037`) is written by `build.py` but **not run**. Run it on the live database only after
 the lab mode it needs is built, and with the owner's OK.

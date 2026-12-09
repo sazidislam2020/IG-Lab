@@ -13,7 +13,7 @@ import EnrollCelebration from "../../components/course/EnrollCelebration";
 
 const BUCKET = "course-files";
 const MAX_MB = 25;
-const PAGE_FIELDS = "id, title, description, is_free, certificate_enabled, tagline, level, audience, cover_url, accent, outcomes, weeks, published, landing_order, book_url, guide_url, syllabus_url, teacher_card, congrats_card, welcome_features";
+const PAGE_FIELDS = "id, title, description, is_free, certificate_enabled, tagline, level, audience, cover_url, accent, outcomes, weeks, published, landing_order, book_url, guide_url, syllabus_url, teacher_card, congrats_card, welcome_features, beta";
 
 const blank = (c) => ({
   tagline: c.tagline || "",
@@ -24,6 +24,7 @@ const blank = (c) => ({
   outcomes: Array.isArray(c.outcomes) ? c.outcomes : [],
   weeks: c.weeks ?? "",
   published: !!c.published,
+  beta: !!c.beta,
   landing_order: c.landing_order ?? 0,
   book_url: c.book_url || "",
   guide_url: c.guide_url || "",
@@ -115,7 +116,7 @@ export default function AdminCoursePage() {
     const patch = {
       tagline: v.tagline.trim(), level: v.level.trim(), audience: v.audience.trim(),
       cover_url: v.cover_url.trim() || null, accent: v.accent,
-      outcomes: draft.outcomes, weeks: draft.weeks, published: v.published,
+      outcomes: draft.outcomes, weeks: draft.weeks, published: v.published, beta: v.beta,
       landing_order: Number(v.landing_order) || 0,
       book_url: v.book_url.trim() || null, guide_url: v.guide_url.trim() || null, syllabus_url: v.syllabus_url.trim() || null,
       teacher_card: draft.teacher_card, congrats_card: draft.congrats_card,
@@ -191,6 +192,9 @@ export default function AdminCoursePage() {
           <Panel title="Page">
             <div className="adm-field">
               <Switch checked={v.published} onChange={(on) => set("published", on)} label="Published: show the page and a card on the home page" />
+            </div>
+            <div className="adm-field">
+              <Switch checked={v.beta} onChange={(on) => set("beta", on)} label="Beta: some lab missions are still being built. Shows a Beta badge and a Report a problem button" />
             </div>
             <Field label="Tagline" help="One line under the title.">
               {(id) => <input id={id} className="adm-input" maxLength={160} value={v.tagline} onChange={(e) => set("tagline", e.target.value)} />}

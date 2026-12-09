@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useLang } from "../../i18n/LanguageContext";
 import { courseStats, fillCard, openSyllabus } from "../../lib/coursePages";
 import Icon from "../Icon";
+import { useContact } from "../ContactButtons";
 import "./course.css";
 
 /** The description without a first sentence that just repeats the tagline. */
@@ -35,6 +36,7 @@ export function CourseCard({ course }) {
       <div className="cr-card-body">
         <div className="cr-chips">
           {course.level && <span className="cr-chip cr-chip-accent">{course.level}</span>}
+          {course.beta && <span className="cr-chip cr-chip-beta">{t("course.beta_badge")}</span>}
           {s.weeks && <span className="cr-chip">{t("course.weeks", { n: n(s.weeks) })}</span>}
           {s.live && <span className="cr-chip">{t("course.live_weekly")}</span>}
         </div>
@@ -56,6 +58,7 @@ export function CourseHeader({ course, page, actions, enrolled }) {
       <div className="cr-hero-main">
         <div className="cr-chips">
           {page?.level && <span className="cr-chip cr-chip-accent">{t("course.level", { level: page.level })}</span>}
+          {page?.beta && <span className="cr-chip cr-chip-beta">{t("course.beta_badge")}</span>}
           {enrolled && <span className="cr-chip cr-chip-ok"><Icon name="check" size={12} strokeWidth={3} /> {t("course.enrolled_badge")}</span>}
         </div>
         <h1 className="cr-title">{course.title}</h1>
@@ -71,8 +74,23 @@ export function CourseHeader({ course, page, actions, enrolled }) {
         </ul>
         {page?.audience && <p className="cr-audience"><strong>{t("course.for_whom")}:</strong> {page.audience}</p>}
         {actions && <div className="cr-actions">{actions}</div>}
+        {page?.beta && <BetaNote title={course.title} />}
       </div>
     </header>
+  );
+}
+
+/** For a Beta course: what works, and a WhatsApp button to report what doesn't. */
+export function BetaNote({ title }) {
+  const { t } = useLang();
+  const c = useContact();
+  const href = c?.whatsapp ? `https://wa.me/${c.whatsapp}?text=${encodeURIComponent(t("course.beta_wa", { course: title }))}` : null;
+  return (
+    <div className="cr-beta" role="note">
+      <p className="cr-beta-title"><Icon name="bolt" size={15} /> {t("course.beta_title")}</p>
+      <p className="cr-beta-text">{t("course.beta_text")}</p>
+      {href && <a className="cr-beta-link" href={href} target="_blank" rel="noreferrer">{t("course.beta_report")}</a>}
+    </div>
   );
 }
 

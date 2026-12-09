@@ -48,6 +48,11 @@ export default {
     back_home: "Back to home",
     loading: "Loading the course…",
     enrolled_badge: "You're enrolled",
+    beta_badge: "Beta",
+    beta_title: "This course is in Beta",
+    beta_text: "Some lab missions are still being added to the lab: those weeks say so. Every graded task works, so you can finish the course and earn your certificate. Found something that doesn't work? Tell us, and help shape the course.",
+    beta_report: "Report a problem",
+    beta_wa: "Hi Ignite Lab, I'm in the {course} Beta. I found a problem:",
 
     // celebration
     congrats_title_default: "Welcome to {course}!",
@@ -131,6 +136,11 @@ export default {
     back_home: "হোমে ফিরে যাও",
     loading: "কোর্স লোড হচ্ছে…",
     enrolled_badge: "তুমি ভর্তি আছো",
+    beta_badge: "বেটা",
+    beta_title: "এই কোর্সটি এখন বেটা সংস্করণে",
+    beta_text: "কিছু ল্যাব মিশন এখনও ল্যাবে যোগ হচ্ছে: সেই সপ্তাহগুলোতে লেখা আছে। সব গ্রেডেড টাস্ক কাজ করে, তাই তুমি কোর্স শেষ করে সার্টিফিকেট পেতে পারো। কিছু কাজ না করলে আমাদের জানাও, কোর্সটা আরও ভালো করতে সাহায্য করো।",
+    beta_report: "সমস্যা জানাও",
+    beta_wa: "হ্যালো Ignite Lab, আমি {course} বেটা কোর্সে আছি। একটা সমস্যা পেয়েছি:",
 
     congrats_title_default: "{course}-এ স্বাগতম!",
     congrats_msg_default: "{name}, তুমি ভর্তি হয়েছো। প্রতি সপ্তাহের লাইভ ক্লাসে এসো আর প্রতিটি টাস্ক নিজে করে দেখো।",

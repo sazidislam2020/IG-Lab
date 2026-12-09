@@ -406,3 +406,8 @@ visible to students on purpose: they're the target the student codes toward, and
 - **Industrial Robot Programming stays unpublished:** its lab missions for weeks 4 to 8 need the pen tool, tool
   data, the conveyor sensor `diPart` and the safety zone (plan phase C). Publish it after phase C.
 - **Fix:** the enroll celebration's Next button could not be clicked (the spinning rays sat on top of it).
+- **Later the same day: Industrial Robot Programming opened as a Beta** (migration `0039_course_beta.sql`, run on
+  live by the owner's OK). New `courses.beta` flag (Admin -> Courses -> Course page and items) shows a Beta badge and a
+  note with a WhatsApp "Report a problem" button. The robot course is `published = true, beta = true`; its weeks 4 to 8
+  live class descriptions say the lab mission is still being added. Graded tasks (and so the certificate) work in
+  every week. Turn Beta off once phase C is built and every mission runs.

@@ -12,7 +12,7 @@ export async function loadPublicCourses(id = null) {
 export async function loadCoursePage(id) {
   const { data, error } = await supabase
     .from("courses")
-    .select("id, title, description, tagline, level, audience, cover_url, accent, outcomes, weeks, published, book_url, guide_url, syllabus_url, teacher_card, congrats_card, welcome_features, is_free, certificate_enabled")
+    .select("id, title, description, tagline, level, audience, cover_url, accent, outcomes, weeks, published, book_url, guide_url, syllabus_url, teacher_card, congrats_card, welcome_features, is_free, certificate_enabled, beta")
     .eq("id", id)
     .maybeSingle();
   return { page: data, error };
