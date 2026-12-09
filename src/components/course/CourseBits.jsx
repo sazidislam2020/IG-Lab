@@ -69,7 +69,7 @@ export function CourseHeader({ course, page, actions, enrolled }) {
           {s.live && <li><Icon name="video" size={15} /> {t("course.live_weekly")}</li>}
           {s.tasks > 0 && <li><Icon name="code" size={15} /> {t("course.tasks", { n: n(s.tasks) })}</li>}
           {course.is_free ? <li><Icon name="unlock" size={15} /> {t("course.free_course")}</li>
-            : s.freeWeeks > 0 && <li><Icon name="unlock" size={15} /> {t("course.free_weeks", { n: n(s.freeWeeks) })}</li>}
+            : s.freeWeeks > 0 && <li><Icon name="unlock" size={15} /> {s.freeWeeks === 1 ? t("course.free_week_one") : t("course.free_weeks", { n: n(s.freeWeeks) })}</li>}
           {course.certificate_enabled !== false && <li><Icon name="award" size={15} /> {t("course.certificate")}</li>}
         </ul>
         {page?.audience && <p className="cr-audience"><strong>{t("course.for_whom")}:</strong> {page.audience}</p>}

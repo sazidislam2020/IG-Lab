@@ -16,6 +16,7 @@ export default {
     live_weekly: "Live class every week",
     tasks: "{n} graded tasks",
     free_weeks: "First {n} weeks free",
+    free_week_one: "Week 1 free",
     free_course: "Free course",
     certificate: "Certificate",
     for_whom: "Who it's for",
@@ -69,6 +70,8 @@ export default {
     // default free features (shown when the admin hasn't set any)
     gift_free_weeks: "First {n} weeks free",
     gift_free_weeks_d: "Every task in weeks 1 to {n} is open to you now.",
+    gift_free_week_one: "Week 1 is free",
+    gift_free_week_one_d: "Every task in week 1 is open to you now.",
     gift_free_course: "The whole course is free",
     gift_free_course_d: "Every week and every task is open to you.",
     gift_live: "A live class every week",
@@ -104,6 +107,7 @@ export default {
     live_weekly: "প্রতি সপ্তাহে লাইভ ক্লাস",
     tasks: "{n}টি গ্রেড করা টাস্ক",
     free_weeks: "প্রথম {n} সপ্তাহ বিনামূল্যে",
+    free_week_one: "প্রথম সপ্তাহ বিনামূল্যে",
     free_course: "বিনামূল্যের কোর্স",
     certificate: "সার্টিফিকেট",
     for_whom: "কার জন্য",
@@ -155,6 +159,8 @@ export default {
 
     gift_free_weeks: "প্রথম {n} সপ্তাহ বিনামূল্যে",
     gift_free_weeks_d: "১ থেকে {n} সপ্তাহের সব টাস্ক এখনই তোমার জন্য খোলা।",
+    gift_free_week_one: "প্রথম সপ্তাহ বিনামূল্যে",
+    gift_free_week_one_d: "প্রথম সপ্তাহের সব টাস্ক এখনই তোমার জন্য খোলা।",
     gift_free_course: "পুরো কোর্সটাই বিনামূল্যে",
     gift_free_course_d: "প্রতিটি সপ্তাহ আর প্রতিটি টাস্ক তোমার জন্য খোলা।",
     gift_live: "প্রতি সপ্তাহে লাইভ ক্লাস",

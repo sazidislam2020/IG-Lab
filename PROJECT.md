@@ -411,3 +411,5 @@ visible to students on purpose: they're the target the student codes toward, and
   note with a WhatsApp "Report a problem" button. The robot course is `published = true, beta = true`; its weeks 4 to 8
   live class descriptions say the lab mission is still being added. Graded tasks (and so the certificate) work in
   every week. Turn Beta off once phase C is built and every mission runs.
+- **Migration `0040_industrial_week1_free.sql` (run on live):** week 1 of both Industrial courses was found paid on
+  live; it is free again, as the site and books say. Weeks 2 to 8 unchanged.

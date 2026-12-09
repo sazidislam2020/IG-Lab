@@ -69,6 +69,7 @@ export function courseGifts(course, page, t, n = String) {
   const { live, freeWeeks } = courseStats(course);
   const gifts = [];
   if (course.is_free || page?.is_free) gifts.push({ icon: "unlock", title: t("course.gift_free_course"), text: t("course.gift_free_course_d") });
+  else if (freeWeeks === 1) gifts.push({ icon: "unlock", title: t("course.gift_free_week_one"), text: t("course.gift_free_week_one_d") });
   else if (freeWeeks > 0) gifts.push({ icon: "unlock", title: t("course.gift_free_weeks", { n: n(freeWeeks) }), text: t("course.gift_free_weeks_d", { n: n(freeWeeks) }) });
   if (live) gifts.push({ icon: "video", title: t("course.gift_live"), text: t("course.gift_live_d") });
   if (page?.book_url) gifts.push({ icon: "book", title: t("course.gift_book"), text: t("course.gift_book_d") });
